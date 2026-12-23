@@ -211,6 +211,8 @@ fn main() {
     println!();
     breakdown();
     println!();
+    auto();
+    println!();
     ab();
     println!();
     colour_modes();
@@ -289,6 +291,29 @@ fn breakdown() {
             Some(n) => println!("  {n:>5.0} sequences, {:.1} B each", bytes / n.max(1.0)),
             None => println!(),
         }
+    }
+}
+
+/// The defaults, untouched, at the sizes the README recommends settings for.
+fn auto() {
+    println!("defaults, at the levels auto picks:");
+    println!(
+        "{:>10} {:>8} {:>11} {:>10}",
+        "size", "levels", "bytes/f", "MB/s@30"
+    );
+    for (w, h) in [(80u16, 24u16), (120, 40), (200, 50), (204, 175)] {
+        let levels = auto_levels(usize::from(w) * usize::from(h));
+        let s = Scene {
+            levels,
+            ..Scene::new(w, h)
+        };
+        let c = measure(&s);
+        println!(
+            "{:>10} {levels:>8} {:>11.0} {:>9.2}M",
+            format!("{w}x{h}"),
+            c.bytes,
+            mb_per_s(&c, s.fps)
+        );
     }
 }
 

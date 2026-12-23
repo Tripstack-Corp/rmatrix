@@ -44,8 +44,9 @@ pub(crate) struct Args {
     #[arg(short = 'S', long, default_value_t = 1.0)]
     pub(crate) speed: f32,
 
-    /// Frame rate cap. Output volume scales linearly with this, and the
-    /// terminal — not rmatrix — is what pays for it.
+    /// Frame rate cap. A weak lever on output: a longer frame has more to
+    /// repaint, so halving the rate saves about a sixth, not half. Reach for
+    /// `--levels`, `--density` and `--tail-max` first.
     #[arg(long, default_value_t = 30)]
     pub(crate) fps: u16,
 
@@ -539,7 +540,7 @@ mod tests {
         // These two defaults exist to keep output volume down; if someone raises
         // them casually, this test should make them think about it first.
         let a = args();
-        assert_eq!(a.fps, 30, "fps default drives output volume linearly");
+        assert_eq!(a.fps, 30, "the README's figures are all at the default fps");
         assert_eq!(
             a.levels,
             Levels::Auto,

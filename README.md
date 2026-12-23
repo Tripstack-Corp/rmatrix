@@ -199,10 +199,10 @@ and 8 at a full-screen vertical 204×175.
 
 | Window | `auto` picks | Output |
 |---|---|---|
-| 80×24 | 24 | ~0.14 MB/s |
-| 120×40 | 22 | ~0.33 MB/s |
-| 200×50 | 15 | ~0.6 MB/s |
-| 204×175 | 8 | ~1.8 MB/s |
+| 80×24 | 24 | 0.13 MB/s |
+| 120×40 | 22 | 0.30 MB/s |
+| 200×50 | 15 | 0.57 MB/s |
+| 204×175 | 8 | 1.41 MB/s |
 
 Pass a number to pin it — `--levels 16` — or `--levels 0` to disable
 quantisation entirely. Pin it higher if you see the tails step rather than fade;
@@ -211,7 +211,7 @@ step every five rows.
 
 Density and tail length are not auto-scaled, because they are aesthetic choices
 rather than quality/cost trade-offs. On a big screen `--tail-max 40 -d 0.75`
-looks good and costs about twice the defaults.
+looks good and costs about a quarter more than the defaults.
 
 If it still struggles, reach for density and tail length before `--fps`; see
 [frame rate is a weak lever](#frame-rate-is-a-weak-lever).
@@ -229,8 +229,9 @@ case — 204×175 is 35,700 cells, eighteen times a stock 80×24. Measured there
 | the same at `--levels 8` | 57,819 | 1.73 MB/s |
 | default density/tail, `--levels 12` | 58,999 | 1.77 MB/s |
 
-Density and tail length matter as much as `--levels`: they set how many cells are
-lit at all, and dense-and-long roughly doubles it.
+Density and tail length set how many cells are lit at all, but `--levels` is the
+stronger lever: at the same level count, dense and long costs a quarter to a
+third more than the defaults (57,819 bytes/frame against 46,924 at 8 levels).
 
 The colour mode matters much less. With everything else at its default:
 
