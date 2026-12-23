@@ -4,7 +4,7 @@ What changed for people who run rmatrix or build on the library. The commit
 messages have the reasoning and the measurements. While the version starts with
 0, a minor bump may break the library's API; the notes say when it does.
 
-## 0.5.0 (unreleased)
+## 0.5.0 (2026-12-23)
 
 **A seed now gives a different animation than it did in 0.4.0.** From here on it
 gives the same one every time: across runs, frame rates and speeds.
