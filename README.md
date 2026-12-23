@@ -37,6 +37,9 @@ rmatrix targets what terminals can actually do now:
 
 ## Install
 
+macOS and Linux. Windows is not supported: the library compiles there but the
+program does not, because `--color terminal` talks to `/dev/tty` directly.
+
 ### Homebrew
 
 ```sh
