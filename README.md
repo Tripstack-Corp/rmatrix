@@ -114,6 +114,8 @@ rmatrix [OPTIONS]
       --levels <N|auto>    Brightness steps, or size from the
                            terminal and re-pick on resize     [default: auto]
       --stats              Start with the stats overlay shown
+      --head-falloff <N>   Glyphs behind the head the white bleeds
+                           back over, 0-2                      [default: 0]
   -b, --bold               Bold glyphs
   -s, --screensaver        Exit on any keypress or mouse activity
       --seed <N>           Replay a specific animation
@@ -243,6 +245,15 @@ pen has to be set more often. Rainbow used to cost three times as much as green
 (144,221 bytes/frame at 204×175), because its hue drifts a hair every frame and
 every lit cell was repainted for it. Now a cell waits until the drift is large
 enough to see.
+
+`--head-falloff` lets the white of each head bleed back over the next glyph or
+two, which is closer to the film. It is off by default because of this:
+
+| `--head-falloff` | 200×50 | | 204×175 | |
+|---|---|---|---|---|
+| 0 (default) | 19,166 | | 46,924 | |
+| 1 | 19,919 | +3.9% | 51,930 | +10.7% |
+| 2 | 20,796 | +8.5% | 57,276 | +22.1% |
 
 One measurement trap worth knowing if you benchmark this yourself: the slowest
 drops fall at 6 rows/sec, so a 175-row window needs ~29 *seconds* of simulated

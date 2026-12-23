@@ -419,7 +419,29 @@ impl Rain {
         // column's colour, and a turning hue would re-pick it every frame.
         let hue = self.cols.get(x as usize).map_or(0.0, |c| c.hue)
             + if theme.rainbow { self.hue_turn } else { 0.0 };
-        Some((c.ch, theme.color(c.glow, c.head, hue)))
+        let mut rgb = theme.color(c.glow, c.head, hue);
+        if theme.head_falloff > 0
+            && !c.head
+            && let Some(rows) = self.rows_behind_head(x, y)
+        {
+            rgb = theme.behind_head(rgb, rows, hue);
+        }
+        Some((c.ch, rgb))
+    }
+
+    /// How far above the nearest head below it a cell is.
+    ///
+    /// Asked of the drops rather than the cells' `head` flags, which are gone
+    /// once the head has fallen off the bottom: the white would vanish from the
+    /// last rows all at once instead of following it out.
+    fn rows_behind_head(&self, x: u16, y: u16) -> Option<u16> {
+        self.cols
+            .get(x as usize)?
+            .drops
+            .iter()
+            .filter_map(|d| u16::try_from(d.row.floor() as i32 - i32::from(y)).ok())
+            .filter(|rows| *rows > 0)
+            .min()
     }
 }
 
@@ -532,6 +554,58 @@ mod tests {
             "only {smooth} of {} neighbouring columns were close in hue",
             hues.len() - 1
         );
+    }
+
+    #[test]
+    fn the_head_bleeds_back_over_the_cells_behind_it_when_asked() {
+        fn luma((r, g, b): Rgb) -> f32 {
+            0.2126 * f32::from(r) + 0.7152 * f32::from(g) + 0.0722 * f32::from(b)
+        }
+        let plain = Theme::from_base((0, 255, 65), false);
+        assert_eq!(plain.head_falloff, 0, "it costs too much to be the default");
+        let bleeding = Theme {
+            head_falloff: 2,
+            ..plain
+        };
+        let mut r = Rain::new(
+            1,
+            30,
+            Config {
+                density: 1.0,
+                tail_min: 12.0,
+                ..cfg(7)
+            },
+        );
+        let (mut on_screen, mut fallen_off) = (0, 0);
+        for _ in 0..1800 {
+            r.step(1.0 / 60.0);
+            let Some(head) = r.cols[0].drops.first().map(|d| d.row.floor() as i32) else {
+                continue;
+            };
+            let at = |rows: i32, theme: &Theme| {
+                let y = u16::try_from(head - rows).ok()?;
+                Some(luma(r.color_of(0, y, theme)?.1))
+            };
+            for rows in [1, 2] {
+                let (Some(with), Some(without)) = (at(rows, &bleeding), at(rows, &plain)) else {
+                    continue;
+                };
+                assert!(with > without, "{rows} behind the head was not lightened");
+                if let Some(nearer) = at(rows - 1, &bleeding) {
+                    assert!(nearer > with, "{rows} behind outshone the cell below it");
+                }
+                if head < 30 {
+                    on_screen += 1;
+                } else {
+                    // The head has left the bottom of the screen; the white
+                    // still has to follow it out rather than blink off.
+                    fallen_off += 1;
+                }
+            }
+            assert_eq!(at(3, &bleeding), at(3, &plain), "it reached too far back");
+            assert_eq!(at(0, &bleeding), at(0, &plain), "the head itself changed");
+        }
+        assert!(on_screen > 0 && fallen_off > 0, "{on_screen} {fallen_off}");
     }
 
     #[test]

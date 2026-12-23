@@ -77,6 +77,7 @@ fn run(args: &Args, s: Settings) -> Result<()> {
         .terminal
         .then(|| palette::query().unwrap_or(DEFAULT_TERMINAL_PALETTE));
     theme.levels = args.levels.resolve(w, h);
+    theme.head_falloff = args.head_falloff;
     let mut bold = args.bold;
     let mut rain = Rain::new(w, h, s.config);
     let mut renderer = Renderer::new(w, h);

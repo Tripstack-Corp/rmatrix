@@ -6,7 +6,7 @@
 use anyhow::{Context, Result, bail};
 use clap::Parser;
 use rmatrix::charset::{is_wide, is_zero_width};
-use rmatrix::{BaseColor, Charset, Config, Depth, Levels};
+use rmatrix::{BaseColor, Charset, Config, Depth, Levels, MAX_HEAD_FALLOFF};
 use std::str::FromStr;
 use std::time::Duration;
 
@@ -74,6 +74,13 @@ pub(crate) struct Args {
     /// Glyph churn rate (screens per second); 0 disables
     #[arg(short = 'm', long, default_value_t = 0.35)]
     pub(crate) mutate: f32,
+
+    /// Glyphs behind the head that the white bleeds back over (0-2)
+    ///
+    /// Closer to the film, and off by default because on a big window it is
+    /// about 10% more output per glyph.
+    #[arg(long, value_name = "N", default_value_t = 0)]
+    pub(crate) head_falloff: u8,
 
     /// Bold glyphs
     #[arg(short = 'b', long)]
@@ -185,6 +192,12 @@ pub(crate) fn validate(args: &Args) -> Result<Settings> {
     }
     if !args.mutate.is_finite() || args.mutate < 0.0 {
         bail!("--mutate must be zero or positive, got {}", args.mutate);
+    }
+    if args.head_falloff > MAX_HEAD_FALLOFF {
+        bail!(
+            "--head-falloff must be between 0 and {MAX_HEAD_FALLOFF}, got {}",
+            args.head_falloff
+        );
     }
     if args.charset == Charset::Custom && args.custom.is_empty() {
         bail!("--charset custom needs --custom <GLYPHS>");
@@ -356,6 +369,16 @@ mod tests {
         let mut a = args();
         a.tail_min = 0.0;
         assert!(validate(&a).is_err(), "zero tail-min should be rejected");
+    }
+
+    #[test]
+    fn a_falloff_longer_than_the_theme_can_draw_is_rejected() {
+        assert_eq!(args().head_falloff, 0);
+        for (n, ok) in [(0, true), (1, true), (2, true), (3, false), (255, false)] {
+            let mut a = args();
+            a.head_falloff = n;
+            assert_eq!(validate(&a).is_ok(), ok, "--head-falloff {n}");
+        }
     }
 
     #[test]

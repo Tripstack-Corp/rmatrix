@@ -6,8 +6,8 @@
 //! as *its* CPU, not ours.
 
 use rmatrix::{
-    Config, DEFAULT_COLOR_TOLERANCE, DEFAULT_TERMINAL_PALETTE, Depth, Rain, Renderer, Theme,
-    auto_levels,
+    Config, DEFAULT_COLOR_TOLERANCE, DEFAULT_TERMINAL_PALETTE, Depth, MAX_HEAD_FALLOFF, Rain,
+    Renderer, Theme, auto_levels,
 };
 use std::time::{Duration, Instant};
 
@@ -46,6 +46,7 @@ struct Scene {
     density: f32,
     tail_max: f32,
     colours: Colours,
+    head_falloff: u8,
 }
 
 impl Scene {
@@ -60,6 +61,7 @@ impl Scene {
             density: 0.55,
             tail_max: 26.0,
             colours: Colours::Green,
+            head_falloff: 0,
         }
     }
 
@@ -109,6 +111,7 @@ fn run(s: &Scene, seed: u64) -> Cost {
     let mut theme = Theme::from_base((0, 255, 65), s.colours == Colours::Rainbow);
     theme.terminal_palette = (s.colours == Colours::Terminal).then_some(DEFAULT_TERMINAL_PALETTE);
     theme.levels = s.levels;
+    theme.head_falloff = s.head_falloff;
     let mut rr = Renderer::new(s.w, s.h);
     rr.set_color_tolerance(s.tolerance);
 
@@ -211,6 +214,8 @@ fn main() {
     ab();
     println!();
     colour_modes();
+    println!();
+    head_falloff();
     println!();
     fps_sweep();
 }
@@ -367,6 +372,37 @@ fn colour_modes() {
                 c.bytes,
                 mb_per_s(&c, s.fps),
                 c.damaged / s.cells() * 100.0,
+            );
+        }
+    }
+}
+
+/// What `--head-falloff` costs, which is why it is off by default.
+fn head_falloff() {
+    println!("head falloff vs output, at the levels auto picks:");
+    println!(
+        "{:>10} {:>8} {:>11} {:>10} {:>9} {:>9}",
+        "size", "falloff", "bytes/f", "MB/s@30", "dmg%", "vs none"
+    );
+    for (w, h) in [(200u16, 50u16), (204, 175)] {
+        let mut none = 0.0f64;
+        for head_falloff in 0..=MAX_HEAD_FALLOFF {
+            let s = Scene {
+                levels: auto_levels(usize::from(w) * usize::from(h)),
+                head_falloff,
+                ..Scene::new(w, h)
+            };
+            let c = measure(&s);
+            if head_falloff == 0 {
+                none = c.bytes;
+            }
+            println!(
+                "{:>10} {head_falloff:>8} {:>11.0} {:>9.2}M {:>8.1}% {:>+8.1}%",
+                format!("{w}x{h}"),
+                c.bytes,
+                mb_per_s(&c, s.fps),
+                c.damaged / s.cells() * 100.0,
+                (c.bytes / none - 1.0) * 100.0,
             );
         }
     }
