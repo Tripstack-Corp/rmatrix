@@ -4,7 +4,7 @@
 // as they are. The glow is drawn by the GPU from the finished frame, so it costs
 // rmatrix and the terminal's parser nothing: not one extra byte is emitted.
 //
-// See the README ("Glow, in Ghostty") for how to run it in a window of its own.
+// See docs/glow.md in the repository for how to run it in a window of its own.
 // Set in the main config it applies to every Ghostty window.
 //
 // It is a pure function of the frame: no time, no cursor, no previous frame. So

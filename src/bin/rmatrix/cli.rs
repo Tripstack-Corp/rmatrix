@@ -540,7 +540,10 @@ mod tests {
         // These two defaults exist to keep output volume down; if someone raises
         // them casually, this test should make them think about it first.
         let a = args();
-        assert_eq!(a.fps, 30, "the README's figures are all at the default fps");
+        assert_eq!(
+            a.fps, 30,
+            "the published figures are all at the default fps"
+        );
         assert_eq!(
             a.levels,
             Levels::Auto,

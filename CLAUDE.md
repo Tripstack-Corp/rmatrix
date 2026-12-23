@@ -28,7 +28,7 @@ src/bin/rmatrix/  the binary — a thin wrapper, and kept thin
   bench.rs      timing instrumentation behind --bench
 tests/          integration tests that drive the real byte stream
   tui.rs        the real binary in a real terminal, via tui-test (opt-in)
-examples/perf.rs  the performance harness the README quotes
+examples/perf.rs  the performance harness docs/performance.md quotes
 contrib/ghostty/  an optional bloom shader; scripts/check-shaders.sh compiles it
 ```
 
@@ -97,7 +97,7 @@ alternative is tempting, say why it lost.
   corruption at all.
 - The clips in the README show the defaults. When a default changes how the rain
   looks, record them again with `scripts/record-demo.sh` and look at the result.
-- Every behavioural claim gets a test. Every README performance claim gets a
+- Every behavioural claim gets a test. Every published performance claim gets a
   reproducible harness.
 - **What only a real terminal can show goes in `tests/tui.rs`.** The state the
   terminal is left in after exit, mouse reporting, the terminal's own palette:
@@ -147,7 +147,7 @@ parsing what it was sent. So:
   needs ~29 *seconds* of simulated time to fill. Measuring a half-empty screen
   flatters every number by about 2x. This has bitten the harness before.
 - Re-run `cargo run --release --example perf` after anything that touches
-  `rain.rs`, `theme.rs` or `render.rs`, and update the README tables if the
+  `rain.rs`, `theme.rs` or `render.rs`, and update docs/performance.md and the README if the
   numbers move at the precision they print (five significant figures).
 - Note that changing how often the simulation draws from the RNG changes the
   animation for a fixed seed — a single-seed comparison then measures a
