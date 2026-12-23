@@ -557,15 +557,14 @@ mod tests {
     }
 
     #[test]
-    fn the_head_bleeds_back_over_the_cells_behind_it_when_asked() {
+    fn the_head_bleeds_back_over_the_cells_behind_it_unless_told_not_to() {
         fn luma((r, g, b): Rgb) -> f32 {
             0.2126 * f32::from(r) + 0.7152 * f32::from(g) + 0.0722 * f32::from(b)
         }
-        let plain = Theme::from_base((0, 255, 65), false);
-        assert_eq!(plain.head_falloff, 0, "it costs too much to be the default");
-        let bleeding = Theme {
-            head_falloff: 2,
-            ..plain
+        let bleeding = Theme::from_base((0, 255, 65), false);
+        let plain = Theme {
+            head_falloff: 0,
+            ..bleeding
         };
         let mut r = Rain::new(
             1,

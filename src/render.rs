@@ -156,7 +156,7 @@ impl Renderer {
                 // stay as it is until the drift shows. Counting any difference
                 // as damage repainted every lit cell of it, 30 times a second:
                 // 144,221 bytes a frame at 204x175 against 54,874 like this and
-                // 46,924 for green.
+                // 46,924 for green, all with the head falloff off.
                 //
                 // Only the rainbow. The green ramp spans 262, so from about 22
                 // levels one brightness step is smaller than the tolerance, and

@@ -119,7 +119,7 @@ rmatrix [OPTIONS]
                            terminal and re-pick on resize     [default: auto]
       --stats              Start with the stats overlay shown
       --head-falloff <N>   Glyphs behind the head the white bleeds
-                           back over, 0-2                      [default: 0]
+                           back over, 0-2                      [default: 2]
   -b, --bold               Bold glyphs
   -s, --screensaver        Exit on any keypress or mouse activity
       --seed <N>           Replay a specific animation
@@ -175,7 +175,7 @@ So the tuning knobs are all about emitting fewer bytes:
 
 | Setting | Effect |
 |---|---|
-| `--levels <N\|auto>` | Brightness steps; `auto` sizes them from the window. A cell only repaints when it crosses a step, so this is the biggest lever. `8` is ~2.7× less output than unquantised, and still nearly 3× cmatrix's three levels. |
+| `--levels <N\|auto>` | Brightness steps; `auto` sizes them from the window. A cell only repaints when it crosses a step, so this is the biggest lever. `8` is ~2.3× less output than unquantised, and still nearly 3× cmatrix's three levels. |
 | `--fps <N>` | A **weak** lever, despite appearances — see below. |
 | `-d`, `--tail-max` | Fewer/shorter trails means fewer lit cells. |
 
@@ -183,12 +183,12 @@ Measured at 200×50, each row the mean of eight seeds at 600 frames each:
 
 | `--levels` | bytes/frame | at 30 fps | cells repainted | vs unquantised |
 |---|---|---|---|---|
-| none | 36,570 | 1.10 MB/s | 22.0% | 1.00× |
-| 64 | 29,233 | 0.88 MB/s | 16.1% | 1.25× |
-| 32 | 24,671 | 0.74 MB/s | 13.1% | 1.48× |
-| **24** (`auto` on a small window) | **21,827** | **0.65 MB/s** | **11.8%** | **1.68×** |
-| 16 | 19,723 | 0.59 MB/s | 10.0% | 1.85× |
-| 8 | 13,507 | 0.41 MB/s | 7.2% | 2.71× |
+| none | 38,092 | 1.14 MB/s | 22.0% | 1.00× |
+| 64 | 30,839 | 0.93 MB/s | 16.1% | 1.24× |
+| 32 | 26,262 | 0.79 MB/s | 13.1% | 1.45× |
+| **24** (`auto` on a small window) | **23,766** | **0.71 MB/s** | **11.9%** | **1.60×** |
+| 16 | 21,297 | 0.64 MB/s | 10.3% | 1.79× |
+| 8 | 16,493 | 0.49 MB/s | 8.0% | 2.31× |
 
 ### Recommended settings
 
@@ -203,10 +203,10 @@ and 8 at a full-screen vertical 204×175.
 
 | Window | `auto` picks | Output |
 |---|---|---|
-| 80×24 | 24 | 0.13 MB/s |
-| 120×40 | 22 | 0.30 MB/s |
-| 200×50 | 15 | 0.57 MB/s |
-| 204×175 | 8 | 1.41 MB/s |
+| 80×24 | 24 | 0.14 MB/s |
+| 120×40 | 22 | 0.33 MB/s |
+| 200×50 | 15 | 0.62 MB/s |
+| 204×175 | 8 | 1.72 MB/s |
 
 Pass a number to pin it — `--levels 16` — or `--levels 0` to disable
 quantisation entirely. Pin it higher if you see the tails step rather than fade;
@@ -215,7 +215,7 @@ step every five rows.
 
 Density and tail length are not auto-scaled, because they are aesthetic choices
 rather than quality/cost trade-offs. On a big screen `--tail-max 40 -d 0.75`
-looks good and costs about a quarter more than the defaults.
+looks good and costs about a fifth more than the defaults.
 
 If it still struggles, reach for density and tail length before `--fps`; see
 [frame rate is a weak lever](#frame-rate-is-a-weak-lever).
@@ -228,37 +228,40 @@ case — 204×175 is 35,700 cells, eighteen times a stock 80×24. Measured there
 
 | Settings | bytes/frame | at 30 fps |
 |---|---|---|
-| `-d 0.75 --tail-max 40` (dense, long), `--levels 24` | 100,639 | 3.02 MB/s |
-| the same at `--levels 12` | 74,621 | 2.24 MB/s |
-| the same at `--levels 8` | 57,819 | 1.73 MB/s |
-| default density/tail, `--levels 12` | 58,999 | 1.77 MB/s |
+| `-d 0.75 --tail-max 40` (dense, long), `--levels 24` | 107,748 | 3.23 MB/s |
+| the same at `--levels 12` | 82,182 | 2.47 MB/s |
+| the same at `--levels 8` | 68,856 | 2.07 MB/s |
+| default density/tail, `--levels 12` | 65,875 | 1.98 MB/s |
 
 Density and tail length set how many cells are lit at all, but `--levels` is the
-stronger lever: at the same level count, dense and long costs a quarter to a
-third more than the defaults (57,819 bytes/frame against 46,924 at 8 levels).
+stronger lever: at the same level count, dense and long costs a fifth to a third
+more than the defaults (68,856 bytes/frame against 57,276 at 8 levels).
 
 The colour mode matters much less. With everything else at its default:
 
 | `--color` | 200×50 | cells repainted | 204×175 | cells repainted |
 |---|---|---|---|---|
-| `green`, or any single colour | 19,166 | 9.7% | 46,924 | 6.9% |
-| `terminal` | 20,579 | 9.7% | 52,069 | 6.9% |
-| `rainbow` | 21,222 | 10.1% | 54,874 | 7.3% |
+| `green`, or any single colour | 20,796 | 10.0% | 57,276 | 7.7% |
+| `terminal` | 22,019 | 10.0% | 61,032 | 7.7% |
+| `rainbow` | 21,556 | 10.0% | 63,180 | 8.1% |
 
 Both of the others pay for neighbouring columns being different colours, so the
-pen has to be set more often. Rainbow used to cost three times as much as green
-(144,221 bytes/frame at 204×175), because its hue drifts a hair every frame and
-every lit cell was repainted for it. Now a cell waits until the drift is large
-enough to see.
+pen has to be set more often. Rainbow used to cost three times as much as green,
+because its hue drifts a hair every frame and every lit cell was repainted for
+it. Now a cell waits until the drift is large enough to see.
 
 `--head-falloff` lets the white of each head bleed back over the next glyph or
-two, which is closer to the film. It is off by default because of this:
+two, which is closer to the film. Turning it down saves some output:
 
 | `--head-falloff` | 200×50 | | 204×175 | |
 |---|---|---|---|---|
-| 0 (default) | 19,166 | | 46,924 | |
+| 0 | 19,166 | | 46,924 | |
 | 1 | 19,919 | +3.9% | 51,930 | +10.7% |
-| 2 | 20,796 | +8.5% | 57,276 | +22.1% |
+| 2 (default) | 20,796 | +8.5% | 57,276 | +22.1% |
+
+It is on because the terminal hardly notices. Few extra cells are repainted (7.7%
+of the screen against 6.9% at 204×175), and Ghostty's CPU use came out the same
+with and without it. Over a slow link, where the bytes themselves count, use 0.
 
 One measurement trap worth knowing if you benchmark this yourself: the slowest
 drops fall at 6 rows/sec, so a 175-row window needs ~29 *seconds* of simulated
@@ -268,21 +271,21 @@ screen and flatters every number by about 2×.
 ### Frame rate is a weak lever
 
 `--fps` looks like it should scale output linearly. It does not, and this README
-claimed it did until it was measured properly. Halving the frame rate roughly
-*doubles* the bytes in each frame, because a longer frame means more cells
-changed — so the product barely moves. At 204×175:
+claimed it did until it was measured properly. A longer frame means more cells
+changed, so halving the frame rate makes each frame half again to three quarters
+bigger, and most of the saving is gone. At 204×175:
 
 | `--fps` | bytes/frame | MB/s | if it were linear |
 |---|---|---|---|
-| 60 | 31,152 | 1.87 | 3.47 |
-| **30** (default) | 57,819 | **1.73** | 1.73 |
-| 24 | 69,458 | 1.67 | 1.39 |
-| 15 | 96,931 | **1.45** | 0.87 |
-| 10 | 121,812 | 1.22 | 0.58 |
+| 60 | 39,525 | 2.37 | 4.13 |
+| **30** (default) | 68,856 | **2.07** | 2.07 |
+| 24 | 80,499 | 1.93 | 1.65 |
+| 15 | 106,814 | **1.60** | 1.03 |
+| 10 | 130,164 | 1.30 | 0.69 |
 
-Dropping 30 → 15 fps buys **16%**, not 50%, and costs you half your frames. Going
-the other way is nearly free: 60 fps costs only 8% more than 30. Spend your
-budget on `--levels`, `-d` and `--tail-max` instead.
+Dropping 30 → 15 fps buys **22%**, not 50%, and costs you half your frames. Going
+the other way is cheap: 60 fps costs only 15% more than 30. Spend your budget on
+`--levels`, `-d` and `--tail-max` instead.
 
 Measuring this also exposed a methodology bug worth repeating here: the harness
 used to step the simulation at 1/60 s while labelling its totals "at 30 fps".

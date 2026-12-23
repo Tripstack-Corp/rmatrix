@@ -168,6 +168,16 @@ const HEAD_FALLOFF: [f32; 2] = [0.55, 0.25];
 /// The most cells [`Theme::head_falloff`] can cover.
 pub const MAX_HEAD_FALLOFF: u8 = HEAD_FALLOFF.len() as u8;
 
+/// Both cells, because it looks better and the terminal does not feel it.
+///
+/// It is not free in bytes. Every cell the head leaves behind is painted once
+/// more per blended step, each time in a colour the pen is not already on:
+/// +10.7% at 204x175 for one cell and +22.1% for two (8 levels, seeds averaged;
+/// examples/perf.rs). But it repaints few extra cells, 6.9% of the screen going
+/// to 7.7%, and Ghostty's CPU over 20 s runs at 213x171 averaged 5.7 s with none,
+/// 5.6 with one and 5.8 with two, when runs of the same setting differed by up to 0.95.
+pub const DEFAULT_HEAD_FALLOFF: u8 = 2;
+
 impl Theme {
     #[must_use]
     pub fn from_base(base: Rgb, rainbow: bool) -> Theme {
@@ -178,11 +188,7 @@ impl Theme {
             rainbow,
             terminal_palette: None,
             levels: DEFAULT_LEVELS,
-            // Off because of what it costs. Every cell the head leaves behind is
-            // painted once more per blended step, each time in a colour the pen
-            // is not already on: +10.7% bytes at 204x175 for one cell and
-            // +22.1% for two (8 levels, seeds averaged; examples/perf.rs).
-            head_falloff: 0,
+            head_falloff: DEFAULT_HEAD_FALLOFF,
         }
     }
 

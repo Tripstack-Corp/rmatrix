@@ -6,7 +6,7 @@
 use anyhow::{Context, Result, bail};
 use clap::Parser;
 use rmatrix::charset::{is_wide, is_zero_width};
-use rmatrix::{BaseColor, Charset, Config, Depth, Levels, MAX_HEAD_FALLOFF};
+use rmatrix::{BaseColor, Charset, Config, DEFAULT_HEAD_FALLOFF, Depth, Levels, MAX_HEAD_FALLOFF};
 use std::str::FromStr;
 use std::time::Duration;
 
@@ -45,7 +45,7 @@ pub(crate) struct Args {
     pub(crate) speed: f32,
 
     /// Frame rate cap. A weak lever on output: a longer frame has more to
-    /// repaint, so halving the rate saves about a sixth, not half. Reach for
+    /// repaint, so halving the rate saves about a fifth, not half. Reach for
     /// `--levels`, `--density` and `--tail-max` first.
     #[arg(long, default_value_t = 30)]
     pub(crate) fps: u16,
@@ -78,9 +78,9 @@ pub(crate) struct Args {
 
     /// Glyphs behind the head that the white bleeds back over (0-2)
     ///
-    /// Closer to the film, and off by default because on a big window it is
-    /// about 10% more output per glyph.
-    #[arg(long, value_name = "N", default_value_t = 0)]
+    /// 0 leaves each head a single white glyph, and on a big window saves about
+    /// a fifth of the output.
+    #[arg(long, value_name = "N", default_value_t = DEFAULT_HEAD_FALLOFF)]
     pub(crate) head_falloff: u8,
 
     /// Bold glyphs
@@ -374,7 +374,7 @@ mod tests {
 
     #[test]
     fn a_falloff_longer_than_the_theme_can_draw_is_rejected() {
-        assert_eq!(args().head_falloff, 0);
+        assert_eq!(args().head_falloff, 2, "what a bare `rmatrix` draws");
         for (n, ok) in [(0, true), (1, true), (2, true), (3, false), (255, false)] {
             let mut a = args();
             a.head_falloff = n;

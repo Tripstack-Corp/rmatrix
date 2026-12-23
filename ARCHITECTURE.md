@@ -136,7 +136,7 @@ optimising anything.
 - **Shorter colour codes.** Colour changes are 64% of the output at 204×175, and
   about 16 bytes each. Loading the ramp into the terminal's palette (OSC 4) and
   selecting colours by index makes them 5 bytes, and a frame 44% smaller. The
-  terminal's CPU did not move:
+  terminal's CPU did not move (all measured with `--head-falloff 0`):
 
   | CPU seconds over a 20 s run, two runs | spelled out | 16 slots |
   |---|---|---|
@@ -149,4 +149,4 @@ optimising anything.
   saves nothing: tmux 3.8a keeps a palette per pane and sends truecolor on. A slow
   link such as ssh, where bytes matter for themselves, was not measured.
 
-Reusing the pen for imperceptible colour deltas *did* pay, but modestly — 7%.
+Reusing the pen for imperceptible colour deltas *did* pay, but modestly — 5%.

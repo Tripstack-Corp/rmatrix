@@ -22,14 +22,16 @@ gives the same one every time: across runs, frame rates and speeds.
 
 ### Changed
 
-- `--color rainbow` sends 62% less to the terminal in a 204x175 window, and now
-  costs about the same as `--color terminal`.
-- All output is 2 to 7% smaller.
+- The white of each head now bleeds back over the two glyphs behind it, which is
+  closer to the film. `--head-falloff 0` brings back the single white glyph, and
+  1 is in between. With it, output is 3 to 4% higher than 0.4.0 in windows up to
+  200x50 and 16% higher at 204x175; with 0 it is 2 to 7% lower.
+- `--color rainbow` sends less than half of what it did, and now costs about the
+  same as `--color terminal`.
 
 ### Added
 
-- `--head-falloff 1` or `2` lets the white of each head bleed back over the
-  glyphs behind it. Off by default: it is 11 to 22% more output in a big window.
+- `--head-falloff`, for the above.
 - An optional bloom shader for Ghostty, in `contrib/ghostty/` and in the release
   tarballs.
 - The minimum Rust version is declared, and tested: 1.88.
@@ -40,9 +42,9 @@ gives the same one every time: across runs, frame rates and speeds.
   in turns of the colour wheel, from 0 to 1.
 - `Rain::step` runs whole ticks and carries the remainder, so a very short step
   may change nothing until the next one. It simulates at most a minute per call.
-- New: `Rain::step_while`, `Theme::head_falloff`, `Theme::behind_head` and
-  `MAX_HEAD_FALLOFF`. Code that builds a `Theme` field by field needs the new
-  one, and `Cell` can no longer be built by hand.
+- New: `Rain::step_while`, `Theme::head_falloff`, `Theme::behind_head`,
+  `DEFAULT_HEAD_FALLOFF` and `MAX_HEAD_FALLOFF`. Code that builds a `Theme` field
+  by field needs the new one, and `Cell` can no longer be built by hand.
 
 ## 0.4.0 (2026-10-15)
 

@@ -6,8 +6,8 @@
 //! as *its* CPU, not ours.
 
 use rmatrix::{
-    Config, DEFAULT_COLOR_TOLERANCE, DEFAULT_TERMINAL_PALETTE, Depth, MAX_HEAD_FALLOFF, Rain,
-    Renderer, Theme, auto_levels,
+    Config, DEFAULT_COLOR_TOLERANCE, DEFAULT_HEAD_FALLOFF, DEFAULT_TERMINAL_PALETTE, Depth,
+    MAX_HEAD_FALLOFF, Rain, Renderer, Theme, auto_levels,
 };
 use std::time::{Duration, Instant};
 
@@ -61,7 +61,7 @@ impl Scene {
             density: 0.55,
             tail_max: 26.0,
             colours: Colours::Green,
-            head_falloff: 0,
+            head_falloff: DEFAULT_HEAD_FALLOFF,
         }
     }
 
@@ -402,7 +402,7 @@ fn colour_modes() {
     }
 }
 
-/// What `--head-falloff` costs, which is why it is off by default.
+/// What `--head-falloff` costs. The default is the most expensive setting.
 fn head_falloff() {
     println!("head falloff vs output, at the levels auto picks:");
     println!(

@@ -15,8 +15,8 @@
 // not the original frame, which rules out the usual pair of 1-D blurs.
 
 // How bright a pixel has to be to glow, as luminance from 0 to 1. This is the
-// middle of the knee. On the default green a head is 0.95, the glyph right
-// behind it 0.73, and the end of a tail 0.13.
+// middle of the knee. On the default green a head is 0.95, the two glyphs its
+// white bleeds back over at most 0.85 and 0.67, and the end of a tail 0.13.
 const float THRESHOLD = 0.75;
 
 // Half the width of the knee: nothing glows below THRESHOLD - KNEE, and
