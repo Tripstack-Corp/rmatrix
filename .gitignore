@@ -8,3 +8,6 @@
 
 # spyc writes a per-session context file into the repo root.
 .spyc*
+
+# Finder leaves these behind, and one is enough to stop `cargo publish`.
+.DS_Store

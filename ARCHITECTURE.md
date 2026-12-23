@@ -2,7 +2,7 @@
 
 How rmatrix gets from a clock to a screen, and why it is built this way. The
 file-by-file layout and the house rules are in [CLAUDE.md](CLAUDE.md), and the
-performance figures are in the [README](README.md#performance). Constants and
+performance figures are in [docs/performance.md](docs/performance.md). Constants and
 their reasons are documented where they are defined.
 
 Two facts shape most of it:
@@ -106,7 +106,7 @@ reading input. A reply that arrived later would be taken for typing.
 | `#[cfg(test)]` in each module | the rules of that module |
 | `tests/coalescing.rs`, `tests/damage.rs` | that the bytes, replayed through a model terminal, give the screen the simulation describes |
 | `tests/tui.rs` (opt-in) | what only a real terminal can: its state after exit, mouse reporting, its palette |
-| `examples/perf.rs` | how much is sent: the output tables in the README |
+| `examples/perf.rs` | how much is sent: the output tables in `docs/performance.md` |
 
 ## Things that didn't work
 

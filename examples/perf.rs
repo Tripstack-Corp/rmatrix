@@ -294,7 +294,7 @@ fn breakdown() {
     }
 }
 
-/// The defaults, untouched, at the sizes the README recommends settings for.
+/// The defaults, untouched, at the sizes docs/performance.md recommends settings for.
 fn auto() {
     println!("defaults, at the levels auto picks:");
     println!(
