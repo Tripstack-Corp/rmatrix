@@ -83,7 +83,8 @@ cargo install rmatrix-reloaded
 > project — so `cargo install rmatrix` gets you something else. The installed
 > command is still `rmatrix`.
 
-For the rolling `main` rather than the latest release:
+Building from source needs Rust 1.88 or later. For the rolling `main` rather than
+the latest release:
 
 ```sh
 cargo install --git https://github.com/Tripstack-Corp/rmatrix
