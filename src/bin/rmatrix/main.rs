@@ -213,7 +213,12 @@ fn run(args: &Args, s: Settings) -> Result<()> {
         tick_at = now;
 
         if !paused {
-            rain.step(dt);
+            // `--speed` has no upper bound, so what is due can be more than
+            // there is time for. Half the frame period leaves the other half to
+            // draw in; past that the rain simply tops out, which beats a frame
+            // rate that collapses.
+            let deadline = now + s.frame / 2;
+            rain.step_while(dt, || Instant::now() < deadline);
         }
 
         // Draw only when the terminal has finished with the last frame. When it

@@ -5,21 +5,54 @@
 //! rather than a fixed-length tail buffer, so overlapping drops in one column
 //! blend instead of clobbering each other.
 //!
-//! All motion is expressed in rows/second and integrated against real elapsed
-//! time, so the animation runs at the same speed regardless of frame rate.
+//! All motion is expressed in rows/second, so the animation runs at the same
+//! speed regardless of frame rate. Time is integrated in fixed ticks (see
+//! [`TICK_RATE`]): [`Rain::step`] takes whatever span the caller measured, runs
+//! the ticks that have come due and carries the remainder.
 //!
 //! The generator is owned by [`Rain`] and seeded by the caller, so a seed
-//! replays an identical animation — that is what makes the sim testable.
+//! replays an identical animation, however the time was divided into calls —
+//! that is what makes the sim testable, and what `--seed` promises.
 
 use crate::theme::{Rgb, Theme};
 use rand::RngExt;
 use rand::SeedableRng;
 use rand::rngs::StdRng;
 
-/// Below this, a cell is considered dark and gets erased.
+/// The glow a trail ends on: a cell that has faded this far gets erased.
 const EPS: f32 = 0.012;
 /// Guards the `speed / tail` decay solve against a divide-by-nearly-zero.
 const MIN_TAIL: f32 = 0.5;
+
+/// Simulation ticks per second of rain.
+///
+/// Fixed, and not derived from the frame rate, because the grid is a function
+/// of the tick sequence: how many random numbers are drawn, and in what order,
+/// depends on where the ticks fall. Integrating the caller's own `dt` instead,
+/// as this did through 0.4.0, meant 20 microseconds of loop jitter was enough
+/// to give a different animation, so no two runs of the binary ever matched.
+///
+/// 960 for the sake of slow motion. A tick is a span of *rain*, so `-S 0.05`
+/// spreads each one over 20 times as much real time: at 120 per second that is
+/// 6 updates a second and 80% of frames at 30 fps carry no change at all, at
+/// 480 it is still 20%, and here it is none. It costs nothing worth having
+/// back, because a tick only visits the columns; the one pass over the cells is
+/// in `fade`, once per step. A frame at 204x175 measures ~105 us at 240, 480
+/// and 960 alike.
+const TICK_RATE: f64 = 960.0;
+const TICK: f32 = (1.0 / TICK_RATE) as f32;
+/// How far short of due, in ticks, a tick may fall and still run.
+///
+/// Frame periods are whole numbers of ticks but not whole numbers of `f32`
+/// seconds, so without this a run of 1/30 s steps would land a hair to one side
+/// or the other of the boundary and the same span could differ by a tick.
+const TICK_SLACK: f64 = 1e-2;
+/// The most rain one step will simulate, in seconds; the rest is lost.
+///
+/// The same policy as the `dt` clamp in the binary, for the same reason, and
+/// what keeps a span of `f32::MAX` from being an endless loop. Nothing that
+/// means to be a frame gets near it.
+const MAX_CATCH_UP: f64 = 60.0;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Cell {
@@ -28,6 +61,16 @@ pub struct Cell {
     /// Per-second multiplicative decay, captured from the drop that wrote it.
     pub decay: f32,
     pub head: bool,
+    /// The tick it was written on, and how many ticks it stays lit. Both wrap
+    /// together with the clock, which only ever compares differences.
+    born: u32,
+    life: u32,
+}
+
+impl Cell {
+    fn is_lit(&self, now: u32) -> bool {
+        now.wrapping_sub(self.born) < self.life
+    }
 }
 
 impl Default for Cell {
@@ -37,6 +80,8 @@ impl Default for Cell {
             glow: 0.0,
             decay: 0.5,
             head: false,
+            born: 0,
+            life: 0,
         }
     }
 }
@@ -92,6 +137,12 @@ pub struct Rain {
     cols: Vec<Column>,
     cfg: Config,
     rng: StdRng,
+    /// Ticks run so far. Wraps, after 50 days at normal speed.
+    now: u32,
+    /// Seconds of rain owed but not yet simulated, always under a tick.
+    pending: f64,
+    /// Glyph churn owed but not yet done, always under one glyph.
+    churn_owed: f32,
     /// Seconds since start; drives the rainbow rotation.
     pub elapsed: f32,
     /// Live speed control, multiplied on top of `cfg.speed`.
@@ -112,6 +163,9 @@ impl Rain {
             cols: Vec::new(),
             cfg,
             rng,
+            now: 0,
+            pending: 0.0,
+            churn_owed: 0.0,
             elapsed: 0.0,
             speed_mul: 1.0,
         };
@@ -173,33 +227,62 @@ impl Rain {
         self.cells.get(y as usize * self.w as usize + x as usize)
     }
 
+    /// Advance by `dt` seconds of the caller's time.
     pub fn step(&mut self, dt: f32) {
+        self.step_while(dt, || true);
+    }
+
+    /// [`step`](Self::step), but stop early once `keep_going` says no.
+    ///
+    /// It is asked after every tick, so at least one always runs. What was still
+    /// due is dropped rather than carried: a caller that could not afford it now
+    /// would only owe more next time. The ticks that do run are the same ones in
+    /// the same order, so cutting a step short makes the rain late, never
+    /// different.
+    pub fn step_while(&mut self, dt: f32, mut keep_going: impl FnMut() -> bool) {
         if !dt.is_finite() || dt <= 0.0 {
             return;
         }
         self.elapsed += dt;
-        let dt_s = (dt * self.speed()).max(0.0);
-        if dt_s == 0.0 {
+        let owed = f64::from(dt) * f64::from(self.speed());
+        // Also false for NaN, which is what an infinite speed times a zero
+        // `speed_mul` gives.
+        if owed > 0.0 {
+            self.pending += owed.min(MAX_CATCH_UP);
+        }
+        let due = (self.pending * TICK_RATE + TICK_SLACK).floor();
+        if due < 1.0 {
             return;
         }
-        self.decay(dt_s);
-        self.advance(dt_s);
-        self.spawn(dt_s);
-        self.churn(dt_s);
+        self.pending -= due / TICK_RATE;
+        for _ in 0..due as u32 {
+            self.now = self.now.wrapping_add(1);
+            self.advance();
+            self.spawn();
+            self.churn();
+            if !keep_going() {
+                break;
+            }
+        }
+        self.fade();
     }
 
-    fn decay(&mut self, dt: f32) {
+    /// Bring every cell's glow up to date.
+    fn fade(&mut self) {
         for c in &mut self.cells {
-            if c.glow > 0.0 {
-                c.glow *= c.decay.powf(dt);
-                if c.glow < EPS {
-                    *c = Cell::default();
-                }
+            if c.life == 0 {
+                continue;
+            }
+            if c.is_lit(self.now) {
+                let age = self.now.wrapping_sub(c.born) as f32 * TICK;
+                c.glow = c.decay.powf(age);
+            } else {
+                *c = Cell::default();
             }
         }
     }
 
-    fn advance(&mut self, dt: f32) {
+    fn advance(&mut self) {
         let Rain {
             w,
             h,
@@ -207,16 +290,14 @@ impl Rain {
             cols,
             cfg,
             rng,
+            now,
             ..
         } = self;
         let (w, h) = (*w as usize, *h);
         for (x, col) in cols.iter_mut().enumerate() {
             for d in col.drops.iter_mut() {
                 let prev = d.row;
-                d.row += d.speed * dt;
-                // Solve decay so glow reaches EPS exactly `tail` rows behind the
-                // head, given this drop's speed.
-                let decay = EPS.powf(d.speed / d.tail.max(MIN_TAIL));
+                d.row += d.speed * TICK;
                 for r in (prev.floor() as i32 + 1)..=(d.row.floor() as i32) {
                     // Un-head before the bounds test, not after it. Skipping
                     // this when the new row is off the bottom left the last
@@ -235,12 +316,17 @@ impl Rain {
                     }
                     let idx = r as usize * w + x;
                     let ch = pick(rng, &cfg.glyphs);
+                    let tail = d.tail.max(MIN_TAIL);
                     if let Some(c) = cells.get_mut(idx) {
                         *c = Cell {
                             ch,
                             glow: 1.0,
-                            decay,
+                            // Solved so glow reaches EPS exactly `tail` rows
+                            // behind the head, given this drop's speed.
+                            decay: EPS.powf(d.speed / tail),
                             head: true,
+                            born: *now,
+                            life: (tail / d.speed / TICK).ceil() as u32,
                         };
                         d.head_idx = Some(idx);
                     }
@@ -257,10 +343,10 @@ impl Rain {
         }
     }
 
-    fn spawn(&mut self, dt: f32) {
+    fn spawn(&mut self) {
         let Rain { cols, cfg, rng, .. } = self;
         for col in cols.iter_mut() {
-            col.cooldown -= dt;
+            col.cooldown -= TICK;
             let ready = col.drops.last().is_none_or(|d| d.row > d.tail + col.gap);
             if !ready || col.cooldown > 0.0 {
                 continue;
@@ -282,20 +368,31 @@ impl Rain {
         }
     }
 
-    /// Churn glyphs in place. Budgeted by area so the cost is frame-rate
-    /// independent rather than per-cell-per-frame.
-    fn churn(&mut self, dt: f32) {
+    /// Churn glyphs in place, budgeted by area.
+    ///
+    /// The budget for one tick is a fraction of a glyph on a small pane — 0.04
+    /// at 10x5 — so what is left after rounding down is carried. Dropping it, as
+    /// this did when a step was a whole frame, stops the churn altogether.
+    fn churn(&mut self) {
         let Rain {
-            cells, cfg, rng, ..
+            cells,
+            cfg,
+            rng,
+            now,
+            churn_owed,
+            ..
         } = self;
         if cfg.mutate <= 0.0 || cells.is_empty() {
             return;
         }
-        let budget = ((cells.len() as f32) * cfg.mutate * dt) as usize;
-        for _ in 0..budget.min(cells.len()) {
+        let area = cells.len() as f32;
+        *churn_owed = (*churn_owed + area * cfg.mutate * TICK).min(area);
+        let budget = churn_owed.floor();
+        *churn_owed -= budget;
+        for _ in 0..budget as usize {
             let i = rng.random_range(0..cells.len());
             // Leave the head alone; re-rolling it reads as a stutter.
-            if cells[i].glow > EPS && !cells[i].head {
+            if cells[i].is_lit(*now) && !cells[i].head {
                 cells[i].ch = pick(rng, &cfg.glyphs);
             }
         }
@@ -498,10 +595,9 @@ mod tests {
         // the time does. That equivalence is what lets `--speed 0.4` be sold as
         // "the same rain, slower" rather than a different animation.
         //
-        // One step each, rather than a loop: both runs then draw from the RNG
-        // the same number of times, so the seeds stay comparable. Stepping at
-        // different dt would change the draw count and compare two different
-        // realisations — see CLAUDE.md under Performance.
+        // Through 0.4.0 this could only take one step per run, because the
+        // number of steps decided the number of draws from the RNG and so which
+        // animation you got.
         let mut slow = Rain::new(
             40,
             20,
@@ -511,9 +607,148 @@ mod tests {
             },
         );
         let mut fast = Rain::new(40, 20, cfg(11));
-        slow.step(2.0);
-        fast.step(1.0);
+        for _ in 0..600 {
+            slow.step(1.0 / 30.0);
+        }
+        for _ in 0..300 {
+            fast.step(1.0 / 30.0);
+        }
         assert_eq!(snapshot(&slow), snapshot(&fast));
+    }
+
+    #[test]
+    fn a_seed_replays_identically_however_the_time_is_split() {
+        // The bug: `step` integrated whatever dt it was given, and the RNG was
+        // drawn from per step, so the animation depended on how time had been
+        // divided. The binary passes wall-clock dt, which never divides the same
+        // way twice, so `--seed` replayed nothing. 20 microseconds of jitter on
+        // a 30 fps step was enough to flip 910 of these 1,920 cells after ten
+        // seconds.
+        let frames = |dt: f32, n: usize| vec![dt; n];
+        let mut wild = Vec::new();
+        let mut left = 10.0f32;
+        let mut state = 0x5eedu32;
+        while left > 0.1 {
+            state = state.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            let dt = 0.001 + (state >> 16) as f32 / 65536.0 * 0.09;
+            wild.push(dt);
+            left -= dt;
+        }
+        wild.push(left);
+
+        let after = |split: &[f32]| {
+            let mut r = Rain::new(80, 24, cfg(1337));
+            for &dt in split {
+                r.step(dt);
+            }
+            snapshot(&r)
+        };
+        let want = after(&frames(1.0 / 30.0, 300));
+        assert!(want.iter().filter(|c| c.glow > 0.0).count() > 200);
+        let jittered: Vec<f32> = (0..300)
+            .map(|i| 1.0 / 30.0 + if i % 2 == 0 { 2e-5 } else { -2e-5 })
+            .collect();
+        for (split, what) in [
+            (jittered, "30 fps with 20 us of jitter"),
+            (wild, "steps of 1 to 91 ms"),
+            (frames(1.0 / 60.0, 600), "60 fps"),
+            (frames(1.0 / 24.0, 240), "24 fps"),
+            (frames(1.0 / 240.0, 2400), "240 fps"),
+            (frames(10.0, 1), "one step"),
+        ] {
+            assert_eq!(after(&split), want, "{what} gave a different animation");
+        }
+    }
+
+    #[test]
+    fn a_step_cut_short_makes_the_rain_late_but_never_different() {
+        // The binary cuts a step short when `--speed` asks for more rain than
+        // fits in a frame. That may cost time; it must not cost the seed.
+        let mut hurried = Rain::new(40, 20, cfg(5));
+        for _ in 0..100 {
+            let mut left = 48;
+            hurried.step_while(1.0, || {
+                left -= 1;
+                left > 0
+            });
+        }
+        let mut steady = Rain::new(40, 20, cfg(5));
+        steady.step((4800.0 / TICK_RATE) as f32);
+        assert_eq!(snapshot(&hurried), snapshot(&steady));
+    }
+
+    #[test]
+    fn glyph_churn_keeps_its_rate_on_a_small_pane() {
+        // One tick's budget on a pane this size is a fiftieth of a glyph.
+        // Truncating it, which was harmless when a step was a whole frame,
+        // rounds every tick to zero and the glyphs freeze.
+        let (w, h) = (10u16, 6u16);
+        let mut r = Rain::new(
+            w,
+            h,
+            Config {
+                density: 1.0,
+                tail_min: 20.0,
+                ..cfg(19)
+            },
+        );
+        let rate = r.cfg.mutate * TICK;
+        let (mut changed, mut expected) = (0u32, 0.0f32);
+        let mut before = snapshot(&r);
+        for _ in 0..(120.0 * TICK_RATE) as u32 {
+            r.step(TICK);
+            let after = snapshot(&r);
+            for (a, b) in before.iter().zip(&after) {
+                // The same writing of the same cell, so only churn can have
+                // touched the glyph.
+                if a.life > 0 && b.life > 0 && a.born == b.born && !b.head {
+                    expected += rate;
+                    changed += u32::from(a.ch != b.ch);
+                }
+            }
+            before = after;
+        }
+        let got = changed as f32 / expected;
+        assert!(
+            (0.85..1.15).contains(&got),
+            "{changed} glyphs churned, expected about {expected:.0}"
+        );
+    }
+
+    #[test]
+    fn the_rain_does_not_notice_the_tick_counter_wrapping() {
+        // 52 days in, at normal speed. A screensaver gets there.
+        let mut fresh = Rain::new(40, 20, cfg(3));
+        let mut old = Rain::new(40, 20, cfg(3));
+        old.now = u32::MAX - 2000;
+        let look = |r: &Rain| -> Vec<(char, f32, bool)> {
+            snapshot(r).iter().map(|c| (c.ch, c.glow, c.head)).collect()
+        };
+        for _ in 0..300 {
+            fresh.step(1.0 / 30.0);
+            old.step(1.0 / 30.0);
+            assert_eq!(look(&old), look(&fresh));
+        }
+        assert!(old.now < u32::MAX / 2, "the counter never wrapped");
+    }
+
+    #[test]
+    fn no_span_or_speed_can_make_a_step_endless() {
+        for (dt, speed) in [
+            (f32::MAX, 1.0),
+            (1.0, f32::MAX),
+            (f32::MAX, f32::MAX),
+            (1.0, f32::INFINITY),
+        ] {
+            let mut r = Rain::new(10, 10, cfg(4));
+            r.speed_mul = speed;
+            r.step(dt);
+            assert!(
+                f64::from(r.now) <= MAX_CATCH_UP * TICK_RATE + 1.0,
+                "{dt} s at speed {speed} ran {} ticks",
+                r.now
+            );
+        }
     }
 
     #[test]

@@ -33,7 +33,7 @@ rmatrix targets what terminals can actually do now:
 | Under load | blocks the animation | writes are off the simulation thread; a slow terminal costs frames, never pacing |
 | Terminal layer | ncurses | crossterm — no system library to install |
 | Colour | 8 ANSI colours | any `#RRGGBB`, rainbow, or your terminal's own palette, with automatic truecolor/256/16 fallback |
-| Reproducibility | — | `--seed` replays an identical animation |
+| Reproducibility | — | `--seed` replays an identical animation, at any frame rate or speed |
 
 ## Install
 
@@ -161,7 +161,7 @@ the OS in the UI font, so it stays readable whatever the terminal font is doing.
 
 The thing to understand about a full-screen terminal animation is that **you are
 not the expensive process — the terminal is.** Measured on an M4 Pro at 200×50,
-rmatrix's own simulation costs ~18 µs/frame; the terminal emulator meanwhile has
+rmatrix's own simulation costs ~40 µs/frame; the terminal emulator meanwhile has
 to parse and re-render every escape sequence, and that showed up as 87% CPU in
 iTerm2 against 8% for rmatrix.
 
@@ -169,20 +169,20 @@ So the tuning knobs are all about emitting fewer bytes:
 
 | Setting | Effect |
 |---|---|
-| `--levels <N\|auto>` | Brightness steps; `auto` sizes them from the window. A cell only repaints when it crosses a step, so this is the biggest lever. `8` is ~2.6× less output than unquantised, and still nearly 3× cmatrix's three levels. |
+| `--levels <N\|auto>` | Brightness steps; `auto` sizes them from the window. A cell only repaints when it crosses a step, so this is the biggest lever. `8` is ~2.7× less output than unquantised, and still nearly 3× cmatrix's three levels. |
 | `--fps <N>` | A **weak** lever, despite appearances — see below. |
 | `-d`, `--tail-max` | Fewer/shorter trails means fewer lit cells. |
 
-Measured at 200×50, 600 frames per row:
+Measured at 200×50, each row the mean of eight seeds at 600 frames each:
 
 | `--levels` | bytes/frame | at 30 fps | cells repainted | vs unquantised |
 |---|---|---|---|---|
-| none | 36,857 | 1.11 MB/s | 21.9% | 1.00× |
-| 64 | 29,574 | 0.89 MB/s | 16.1% | 1.25× |
-| 32 | 25,005 | 0.75 MB/s | 13.1% | 1.47× |
-| **24** (`auto` on a small window) | **22,220** | **0.67 MB/s** | **11.9%** | **1.66×** |
-| 16 | 20,134 | 0.60 MB/s | 10.1% | 1.83× |
-| 8 | 13,943 | 0.42 MB/s | 7.3% | 2.64× |
+| none | 36,570 | 1.10 MB/s | 22.0% | 1.00× |
+| 64 | 29,233 | 0.88 MB/s | 16.1% | 1.25× |
+| 32 | 24,671 | 0.74 MB/s | 13.1% | 1.48× |
+| **24** (`auto` on a small window) | **21,827** | **0.65 MB/s** | **11.8%** | **1.68×** |
+| 16 | 19,723 | 0.59 MB/s | 10.0% | 1.85× |
+| 8 | 13,507 | 0.41 MB/s | 7.2% | 2.71× |
 
 ### Recommended settings
 
@@ -217,15 +217,15 @@ If it still struggles, reach for density and tail length before `--fps`; see
 ### Big windows
 
 Cost scales with cell count, and a full-screen vertical monitor is the worst
-case — 204×175 is 35,700 cells, nine times a stock 80×24. Measured there, over
-600 frames at steady state:
+case — 204×175 is 35,700 cells, eighteen times a stock 80×24. Measured there, over
+600 frames at steady state, eight seeds averaged:
 
 | Settings | bytes/frame | at 30 fps |
 |---|---|---|
-| `-d 0.75 --tail-max 40` (dense, long) | 101,807 | 3.05 MB/s |
-| `--levels 12` added | 76,063 | 2.28 MB/s |
-| `--levels 8` added | 59,384 | 1.78 MB/s |
-| default density/tail, `--levels 12` | 58,813 | 1.76 MB/s |
+| `-d 0.75 --tail-max 40` (dense, long), `--levels 24` | 100,639 | 3.02 MB/s |
+| the same at `--levels 12` | 74,621 | 2.24 MB/s |
+| the same at `--levels 8` | 57,819 | 1.73 MB/s |
+| default density/tail, `--levels 12` | 58,999 | 1.77 MB/s |
 
 Density and tail length matter as much as `--levels`: they set how many cells are
 lit at all, and dense-and-long roughly doubles it.
@@ -244,14 +244,14 @@ changed — so the product barely moves. At 204×175:
 
 | `--fps` | bytes/frame | MB/s | if it were linear |
 |---|---|---|---|
-| 60 | 31,605 | 1.90 | — |
-| **30** (default) | 60,070 | **1.80** | 1.80 |
-| 24 | 72,835 | 1.75 | 1.44 |
-| 15 | 102,913 | **1.54** | 0.90 |
-| 10 | 130,480 | 1.30 | 0.60 |
+| 60 | 31,152 | 1.87 | 3.47 |
+| **30** (default) | 57,819 | **1.73** | 1.73 |
+| 24 | 69,458 | 1.67 | 1.39 |
+| 15 | 96,931 | **1.45** | 0.87 |
+| 10 | 121,812 | 1.22 | 0.58 |
 
-Dropping 30 → 15 fps buys **14%**, not 50%, and costs you half your frames. Going
-the other way is nearly free: 60 fps costs only 5% more than 30. Spend your
+Dropping 30 → 15 fps buys **16%**, not 50%, and costs you half your frames. Going
+the other way is nearly free: 60 fps costs only 8% more than 30. Spend your
 budget on `--levels`, `-d` and `--tail-max` instead.
 
 Measuring this also exposed a methodology bug worth repeating here: the harness
@@ -321,13 +321,14 @@ Kept here because they look obviously correct and aren't:
   keep the pipe fed after a write completes. Worth ~10% more displayed frames
   against a steadily throttled reader, but ~10% *fewer* against a hitching one,
   and it makes the sim step at 120 Hz for no visible benefit. A wash; dropped.
-- **Dropping glyph churn** (`-m 0`) saves only ~4%. Churn rewrites glyphs but
+- **Dropping glyph churn** (`-m 0`) saves only ~2%. Churn rewrites glyphs but
   those cells are usually already being repainted for their colour.
 
-Reusing the pen for imperceptible colour deltas *did* pay, but modestly — 6%.
+Reusing the pen for imperceptible colour deltas *did* pay, but modestly — 7%.
 
 Reproduce any of this with `cargo run --release --example perf`, which breaks
-output down by escape-sequence type and runs the comparisons above.
+output down by escape-sequence type and runs the comparisons above. Single seeds
+differ from each other by several percent, so every figure is the mean of eight.
 
 ## Fonts
 
@@ -446,8 +447,9 @@ cargo test
 ```
 
 All three must pass; CI runs them on Linux and macOS. The simulation is seeded by
-the caller rather than from a thread-local RNG, so tests pin every input and
-assert on exact frames — see `same_seed_replays_identically`.
+the caller rather than from a thread-local RNG and runs in fixed ticks rather
+than on the caller's clock, so tests pin every input and assert on exact frames —
+see `a_seed_replays_identically_however_the_time_is_split`.
 
 A second suite runs the real binary in a real terminal emulator, for what a model
 terminal cannot show: the state the terminal is left in after exit, mouse
