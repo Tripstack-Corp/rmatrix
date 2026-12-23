@@ -54,6 +54,9 @@ const TICK_SLACK: f64 = 1e-2;
 /// means to be a frame gets near it.
 const MAX_CATCH_UP: f64 = 60.0;
 
+/// How fast the rainbow turns, in turns of the colour wheel per second.
+const RAINBOW_RATE: f32 = 0.08;
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Cell {
     pub ch: char,
@@ -143,8 +146,9 @@ pub struct Rain {
     pending: f64,
     /// Glyph churn owed but not yet done, always under one glyph.
     churn_owed: f32,
-    /// Seconds since start; drives the rainbow rotation.
-    pub elapsed: f32,
+    /// How far the rainbow has turned, in turns of the colour wheel. Kept in
+    /// [0, 1), because it has to stay precise for as long as a screensaver runs.
+    pub hue_turn: f32,
     /// Live speed control, multiplied on top of `cfg.speed`.
     pub speed_mul: f32,
 }
@@ -166,7 +170,7 @@ impl Rain {
             now: 0,
             pending: 0.0,
             churn_owed: 0.0,
-            elapsed: 0.0,
+            hue_turn: 0.0,
             speed_mul: 1.0,
         };
         r.resize(w, h);
@@ -243,7 +247,13 @@ impl Rain {
         if !dt.is_finite() || dt <= 0.0 {
             return;
         }
-        self.elapsed += dt;
+        // The caller's time, not the rain's: the colours turn at the same rate
+        // whatever `--speed` says.
+        //
+        // Wrapped as it goes. This was a count of seconds since launch, and an
+        // `f32` that has counted a day of them can only just resolve a frame:
+        // the rainbow ran 6% slow, and stopped dead after 12 days.
+        self.hue_turn = (self.hue_turn + dt * RAINBOW_RATE).rem_euclid(1.0);
         let owed = f64::from(dt) * f64::from(self.speed());
         // Also false for NaN, which is what an infinite speed times a zero
         // `speed_mul` gives.
@@ -408,11 +418,7 @@ impl Rain {
         // Only the rainbow turns. In terminal-palette mode the hue picks the
         // column's colour, and a turning hue would re-pick it every frame.
         let hue = self.cols.get(x as usize).map_or(0.0, |c| c.hue)
-            + if theme.rainbow {
-                self.elapsed * 0.08
-            } else {
-                0.0
-            };
+            + if theme.rainbow { self.hue_turn } else { 0.0 };
         Some((c.ch, theme.color(c.glow, c.head, hue)))
     }
 }
@@ -444,6 +450,23 @@ mod tests {
             .collect()
     }
 
+    /// The hue of a colour, in turns of the wheel.
+    fn hue((r, g, b): Rgb) -> f32 {
+        let (r, g, b) = (f32::from(r), f32::from(g), f32::from(b));
+        let max = r.max(g).max(b);
+        let d = max - r.min(g).min(b);
+        let h = if d == 0.0 {
+            0.0
+        } else if max == r {
+            ((g - b) / d).rem_euclid(6.0)
+        } else if max == g {
+            (b - r) / d + 2.0
+        } else {
+            (r - g) / d + 4.0
+        };
+        h / 6.0
+    }
+
     /// Advance a grid and return a comparable snapshot of every cell.
     fn run(w: u16, h: u16, cfg: Config, frames: usize) -> Vec<Cell> {
         let mut r = Rain::new(w, h, cfg);
@@ -473,21 +496,6 @@ mod tests {
         // wheel from its neighbour's. The first cut of `--color terminal` gave
         // every column a random hue instead, which turned the rainbow into
         // noise, and the extra draws from the RNG changed what --seed replays.
-        fn hue((r, g, b): Rgb) -> f32 {
-            let (r, g, b) = (f32::from(r), f32::from(g), f32::from(b));
-            let max = r.max(g).max(b);
-            let d = max - r.min(g).min(b);
-            let h = if d == 0.0 {
-                0.0
-            } else if max == r {
-                ((g - b) / d).rem_euclid(6.0)
-            } else if max == g {
-                (b - r) / d + 2.0
-            } else {
-                (r - g) / d + 4.0
-            };
-            h / 6.0
-        }
         let w = 120;
         let mut r = Rain::new(
             w,
@@ -555,7 +563,7 @@ mod tests {
         let before: Vec<_> = (0..r.width())
             .map(|x| (0..r.height()).find_map(|y| r.color_of(x, y, &theme).map(|v| v.1)))
             .collect();
-        r.elapsed += 100.0;
+        r.hue_turn = 0.5;
         let after: Vec<_> = (0..r.width())
             .map(|x| (0..r.height()).find_map(|y| r.color_of(x, y, &theme).map(|v| v.1)))
             .collect();
@@ -580,13 +588,51 @@ mod tests {
         assert!((r.speed() - 0.25).abs() < 1e-6, "speed() was {}", r.speed());
 
         // Driven, not merely read: at zero effective speed the grid must not
-        // move, while `elapsed` keeps tracking real time because it drives the
-        // rainbow rotation rather than the rain.
+        // move, while the rainbow keeps turning because it runs on real time.
         r.speed_mul = 0.0;
         let before = snapshot(&r);
         r.step(1.0);
         assert_eq!(snapshot(&r), before, "zero speed must freeze the rain");
-        assert!((r.elapsed - 1.0).abs() < 1e-6, "elapsed was {}", r.elapsed);
+        assert!(
+            (r.hue_turn - RAINBOW_RATE).abs() < 1e-6,
+            "the rainbow turned {}",
+            r.hue_turn
+        );
+    }
+
+    #[test]
+    fn the_rainbow_turns_as_fast_after_two_weeks_as_it_did_at_launch() {
+        // The bug: the rotation was driven by an `f32` of seconds since launch.
+        // From 2^20 seconds, 12 days, adding a 30 fps frame to it rounds to
+        // nothing and the rainbow freezes. A screensaver runs that long.
+        let theme = Theme::from_base((0, 255, 65), true);
+        for uptime in [1.0, 86_400.0, 1_209_600.0] {
+            let mut r = Rain::new(40, 20, cfg(7));
+            for _ in 0..300 {
+                r.step(1.0 / 30.0);
+            }
+            // Hold the rain still, so the one thing that can change is the hue.
+            r.speed_mul = 0.0;
+            r.step(uptime);
+            let (x, y) = (0..40)
+                .flat_map(|x| (0..20).map(move |y| (x, y)))
+                .find(|&(x, y)| r.cell(x, y).is_some_and(|c| c.glow > 0.8 && !c.head))
+                .expect("something is lit");
+            let mut turned = 0.0;
+            let mut was = hue(r.color_of(x, y, &theme).expect("still lit").1);
+            for _ in 0..300 {
+                r.step(1.0 / 30.0);
+                let is = hue(r.color_of(x, y, &theme).expect("still lit").1);
+                // The shortest way round, since 8-bit colour can step back a hair.
+                turned += (is - was + 0.5).rem_euclid(1.0) - 0.5;
+                was = is;
+            }
+            let want = 10.0 * RAINBOW_RATE;
+            assert!(
+                (turned - want).abs() < 0.02,
+                "ten seconds after {uptime} s the rainbow turned {turned}, not {want}"
+            );
+        }
     }
 
     #[test]
@@ -964,10 +1010,9 @@ mod tests {
         for dt in [f32::NAN, f32::INFINITY, -1.0, 0.0, -f32::INFINITY] {
             r.step(dt);
         }
-        let before = r.elapsed;
-        assert_eq!(before, 0.0, "a bogus dt advanced the clock");
+        assert_eq!(r.hue_turn, 0.0, "a bogus dt advanced the clock");
         r.step(1.0);
-        assert!(r.elapsed > 0.0);
+        assert!(r.hue_turn > 0.0);
     }
 
     #[test]
