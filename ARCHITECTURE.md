@@ -133,5 +133,20 @@ optimising anything.
   and it makes the sim step at 120 Hz for no visible benefit. A wash; dropped.
 - **Dropping glyph churn** (`-m 0`) saves only ~2%. Churn rewrites glyphs but
   those cells are usually already being repainted for their colour.
+- **Shorter colour codes.** Colour changes are 64% of the output at 204×175, and
+  about 16 bytes each. Loading the ramp into the terminal's palette (OSC 4) and
+  selecting colours by index makes them 5 bytes, and a frame 44% smaller. The
+  terminal's CPU did not move:
+
+  | CPU seconds over a 20 s run, two runs | spelled out | 16 slots |
+  |---|---|---|
+  | Ghostty 1.4.0, 213×171 | 4.80, 5.05 | 4.90, 4.84 |
+  | iTerm2 3.7.10, 80×25 | 6.09, 6.16 | 6.15, 6.27 |
+
+  The same cells are repainted either way, and that appears to be what costs.
+  Against that, it changes the user's palette, which `kill -9` leaves changed,
+  and it needs signal handling to put it back in the other cases. Under tmux it
+  saves nothing: tmux 3.8a keeps a palette per pane and sends truecolor on. A slow
+  link such as ssh, where bytes matter for themselves, was not measured.
 
 Reusing the pen for imperceptible colour deltas *did* pay, but modestly — 7%.

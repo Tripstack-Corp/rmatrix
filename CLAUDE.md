@@ -135,7 +135,10 @@ The terminal emulator is the bottleneck, not this program. On a full-screen
 vertical window rmatrix uses single-digit CPU while iTerm2 uses most of a core
 parsing what it was sent. So:
 
-- **Bytes emitted is the metric.** Not our own CPU time.
+- **Bytes emitted is the metric.** Not our own CPU time. It stands in for the
+  terminal's work, and only holds when fewer bytes means fewer cells repainted:
+  a shorter escape for the same repaint saved 44% of the bytes and none of the
+  terminal's CPU. For an idea like that, measure the terminal.
 - Benchmark at a realistic size. The author runs 204x175 full-screen vertical;
   80x24 is not the interesting case.
 - **Warm up properly.** The slowest drops fall 6 rows/sec, so a 175-row window
