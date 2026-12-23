@@ -63,6 +63,7 @@ jobs:
           mkdir -p "dist/${name}"
           cp "target/${{ matrix.target }}/release/rmatrix" "dist/${name}/"
           cp README.md LICENSE "dist/${name}/"
+          cp -R contrib "dist/${name}/"
           tar -czf "dist/${name}.tar.gz" -C dist "${name}"
           echo "archive=dist/${name}.tar.gz" >> "$GITHUB_OUTPUT"
 

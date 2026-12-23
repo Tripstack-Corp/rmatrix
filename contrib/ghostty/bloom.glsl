@@ -1,0 +1,75 @@
+// Bloom for rmatrix, as a Ghostty custom shader.
+//
+// Heads flare, the brightest glyphs behind them glow a little, dim tails stay
+// as they are. The glow is drawn by the GPU from the finished frame, so it costs
+// rmatrix and the terminal's parser nothing: not one extra byte is emitted.
+//
+// See the README ("Glow, in Ghostty") for how to run it in a window of its own.
+// Set in the main config it applies to every Ghostty window.
+//
+// It is a pure function of the frame: no time, no cursor, no previous frame. So
+// it works with `custom-shader-animation = false`, and only iChannel0 and
+// iResolution are used, which every Ghostty with custom shaders has.
+//
+// One pass, because a second custom-shader is handed the first one's output and
+// not the original frame, which rules out the usual pair of 1-D blurs.
+
+// How bright a pixel has to be to glow, as luminance from 0 to 1. This is the
+// middle of the knee. On the default green a head is 0.95, the glyph right
+// behind it 0.73, and the end of a tail 0.13.
+const float THRESHOLD = 0.75;
+
+// Half the width of the knee: nothing glows below THRESHOLD - KNEE, and
+// everything fully above THRESHOLD + KNEE. Wider lets more of the body glow and
+// makes the cut-off gentler. Too narrow and a fading glyph's halo snaps off.
+const float KNEE = 0.25;
+
+// How much light is added; 0 is off. This is the halo's brightness and nothing
+// else, so it is the first thing to turn if the whole effect is too much.
+const float STRENGTH = 1.80;
+
+// How far the glow reaches, in physical pixels. About one glyph's width reads
+// as light; much more reads as fog. This suits a Retina display, where a glyph
+// is some 17 pixels wide; halve it on an ordinary one. Raise SAMPLES with it.
+const float RADIUS = 16.0;
+
+// Texture reads per pixel, and so what this costs the GPU. A glyph's strokes are
+// about 3 pixels wide, and samples further apart than that step over them: 40 in
+// this radius leaves the halo visibly speckled, 96 leaves it smooth. The number
+// needed goes with the square of RADIUS, so a quarter will do at half of it.
+const int SAMPLES = 96;
+
+// Turning by the golden angle each step spreads the samples evenly over a disc
+// with no rings or spokes.
+const float GOLDEN_ANGLE = 2.39996323;
+
+// Rec. 709, the same weights sRGB is defined with.
+const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
+
+// What a pixel gives off: its own colour, scaled by where it falls on the knee.
+vec3 emitted(vec2 uv) {
+    vec3 c = texture(iChannel0, clamp(uv, 0.0, 1.0)).rgb;
+    return c * smoothstep(THRESHOLD - KNEE, THRESHOLD + KNEE, dot(c, LUMA));
+}
+
+void mainImage(out vec4 fragColor, in vec2 fragCoord) {
+    vec2 uv = fragCoord / iResolution.xy;
+    vec4 frame = texture(iChannel0, uv);
+
+    vec3 glow = vec3(0.0);
+    float total = 0.0;
+    for (int i = 0; i < SAMPLES; i++) {
+        // The square root makes the samples even by area, not bunched centrally.
+        float reach = sqrt((float(i) + 0.5) / float(SAMPLES));
+        float angle = float(i) * GOLDEN_ANGLE;
+        vec2 offset = vec2(cos(angle), sin(angle)) * reach * RADIUS;
+        // Gaussian, falling to 5% at the edge so the halo has no visible rim.
+        float weight = exp(-3.0 * reach * reach);
+        glow += emitted(uv + offset / iResolution.xy) * weight;
+        total += weight;
+    }
+
+    // Added, as light is, and clamped. Alpha is left alone so a translucent
+    // window stays as translucent as it was.
+    fragColor = vec4(min(frame.rgb + glow / total * STRENGTH, 1.0), frame.a);
+}

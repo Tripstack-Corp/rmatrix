@@ -28,6 +28,19 @@ jobs:
       - run: cargo clippy --all-targets -- -D warnings
       - run: cargo test
 
+  # A shader that does not compile is skipped by Ghostty without a word, so this
+  # is the only place a mistake in one would show.
+  shaders:
+    name: Ghostty shaders compile
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install glslangValidator
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends glslang-tools
+
+      - run: scripts/check-shaders.sh
+
   # The oldest compiler Cargo.toml says will do. The version is read from there
   # so that the claim and the thing being tested cannot drift apart. No clippy:
   # lints change between releases and the gate above already runs them.

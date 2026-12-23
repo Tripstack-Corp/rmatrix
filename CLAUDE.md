@@ -27,6 +27,7 @@ src/bin/rmatrix/  the binary — a thin wrapper, and kept thin
 tests/          integration tests that drive the real byte stream
   tui.rs        the real binary in a real terminal, via tui-test (opt-in)
 examples/perf.rs  the performance harness the README quotes
+contrib/ghostty/  an optional bloom shader; scripts/check-shaders.sh compiles it
 ```
 
 The split exists so the simulation can be driven by tests without a tty. Keep it
