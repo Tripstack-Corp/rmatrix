@@ -35,15 +35,28 @@ impl<W: Write> Write for Counting<W> {
     }
 }
 
-/// How far the pen colour may drift from the ideal before we re-set it, summed
-/// across R+G+B. Colour changes are ~16 bytes and dominate output; neighbouring
-/// cells in a row are often a hair apart, and re-setting the pen for a
-/// difference nobody can see is pure waste. Error never accumulates: every cell
-/// is within this of the pen, not of its neighbour.
+/// How far a colour on screen may be from the ideal, summed across R+G+B.
+///
+/// Colour changes are ~16 bytes and dominate output; neighbouring cells in a row
+/// are often a hair apart, and re-setting the pen for a difference nobody can
+/// see is pure waste. In rainbow mode the same allowance decides whether a cell
+/// whose hue has drifted is worth repainting. Error never accumulates: every
+/// cell is within this of the pen that drew it, not of its neighbour, and not of
+/// the colour it was a frame ago.
 pub const DEFAULT_COLOR_TOLERANCE: u16 = 12;
 
+/// A lit cell as it was last drawn.
+#[derive(Clone, Copy)]
+struct Painted {
+    ch: char,
+    /// The colour the simulation asked for.
+    ideal: Color,
+    /// The colour it got: whatever the pen was, within the tolerance of `ideal`.
+    pen: Color,
+}
+
 pub struct Renderer {
-    prev: Vec<Option<(char, Color)>>,
+    prev: Vec<Option<Painted>>,
     w: u16,
     h: u16,
     cur_color: Option<Color>,
@@ -139,10 +152,27 @@ impl Renderer {
                 let Some(slot) = self.prev.get_mut(idx) else {
                     continue;
                 };
-                if *slot == want {
+                // The rainbow's hue drifts a little every frame, so a cell may
+                // stay as it is until the drift shows. Counting any difference
+                // as damage repainted every lit cell of it, 30 times a second:
+                // 144,221 bytes a frame at 204x175 against 54,874 like this and
+                // 46,924 for green, all with the head falloff off.
+                //
+                // Only the rainbow. The green ramp spans 262, so from about 22
+                // levels one brightness step is smaller than the tolerance, and
+                // allowing it here would swallow steps `--levels` asked for.
+                let up_to_date = match (&*slot, want) {
+                    (None, None) => true,
+                    (Some(was), Some((ch, color))) => {
+                        was.ch == ch
+                            && (was.ideal == color
+                                || (theme.rainbow && within(was.pen, color, self.tolerance)))
+                    }
+                    _ => false,
+                };
+                if up_to_date {
                     continue;
                 }
-                *slot = want;
                 damaged += 1;
 
                 // Cursor positioning is a fifth of all output, so the cheap
@@ -174,9 +204,15 @@ impl Renderer {
                             self.cur_color = Some(color);
                         }
                         out.queue(Print(ch))?;
+                        *slot = Some(Painted {
+                            ch,
+                            ideal: color,
+                            pen: self.cur_color.unwrap_or(color),
+                        });
                     }
                     None => {
                         out.queue(Print(' '))?;
+                        *slot = None;
                     }
                 }
 

@@ -9,6 +9,8 @@ follows, not aspirations.
 
 ## Layout
 
+How the pieces work together, and why, is in `ARCHITECTURE.md`.
+
 ```
 src/            the library — everything with behaviour lives here
   rain.rs       the simulation: cells, drops, glow, decay
@@ -27,6 +29,7 @@ src/bin/rmatrix/  the binary — a thin wrapper, and kept thin
 tests/          integration tests that drive the real byte stream
   tui.rs        the real binary in a real terminal, via tui-test (opt-in)
 examples/perf.rs  the performance harness the README quotes
+contrib/ghostty/  an optional bloom shader; scripts/check-shaders.sh compiles it
 ```
 
 The split exists so the simulation can be driven by tests without a tty. Keep it
@@ -92,6 +95,8 @@ alternative is tempting, say why it lost.
   fix and confirm it fails. `discarding_an_already_drawn_frame_corrupts_the_screen`
   is a negative control that exists purely to prove the other tests can detect
   corruption at all.
+- The clips in the README show the defaults. When a default changes how the rain
+  looks, record them again with `scripts/record-demo.sh` and look at the result.
 - Every behavioural claim gets a test. Every README performance claim gets a
   reproducible harness.
 - **What only a real terminal can show goes in `tests/tui.rs`.** The state the
@@ -132,7 +137,10 @@ The terminal emulator is the bottleneck, not this program. On a full-screen
 vertical window rmatrix uses single-digit CPU while iTerm2 uses most of a core
 parsing what it was sent. So:
 
-- **Bytes emitted is the metric.** Not our own CPU time.
+- **Bytes emitted is the metric.** Not our own CPU time. It stands in for the
+  terminal's work, and only holds when fewer bytes means fewer cells repainted:
+  a shorter escape for the same repaint saved 44% of the bytes and none of the
+  terminal's CPU. For an idea like that, measure the terminal.
 - Benchmark at a realistic size. The author runs 204x175 full-screen vertical;
   80x24 is not the interesting case.
 - **Warm up properly.** The slowest drops fall 6 rows/sec, so a 175-row window
@@ -145,9 +153,9 @@ parsing what it was sent. So:
   animation for a fixed seed — a single-seed comparison then measures a
   different realisation, not your change. Average over seeds when that happens.
 
-Things already tried and rejected are documented in the README under "things
-that didn't work". Read it before optimising; column-major scanning has been
-measured and it is worse.
+Things already tried and rejected are documented in `ARCHITECTURE.md` under
+"Things that didn't work". Read it before optimising, and add to it when an
+experiment fails; column-major scanning has been measured and it is worse.
 
 ## Commits
 
@@ -158,6 +166,9 @@ three explaining the reasoning and what was verified, not a one-liner.
 Do not commit or push unless asked.
 
 ## Releasing
+
+Every release has an entry in `CHANGELOG.md`, written for someone deciding whether
+to upgrade. Date it when you tag.
 
 Tags drive `.github/workflows/release.yml`. Published artifacts are
 **immutable**: the workflow refuses to overwrite a release that already has

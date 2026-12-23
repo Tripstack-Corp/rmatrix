@@ -156,7 +156,27 @@ pub struct Theme {
     pub terminal_palette: Option<[Rgb; 6]>,
     /// Quantisation steps; 0 disables quantisation entirely.
     pub levels: u16,
+    /// How many cells behind the head the white bleeds back over, up to
+    /// [`MAX_HEAD_FALLOFF`]. 0 leaves the head a single white cell.
+    pub head_falloff: u8,
 }
+
+/// How far each cell behind the head is blended toward the head's own colour,
+/// nearest first. By eye, from the film: over half way, then a trace.
+const HEAD_FALLOFF: [f32; 2] = [0.55, 0.25];
+
+/// The most cells [`Theme::head_falloff`] can cover.
+pub const MAX_HEAD_FALLOFF: u8 = HEAD_FALLOFF.len() as u8;
+
+/// Both cells, because it looks better and the terminal does not feel it.
+///
+/// It is not free in bytes. Every cell the head leaves behind is painted once
+/// more per blended step, each time in a colour the pen is not already on:
+/// +10.7% at 204x175 for one cell and +22.1% for two (8 levels, seeds averaged;
+/// examples/perf.rs). But it repaints few extra cells, 6.9% of the screen going
+/// to 7.7%, and Ghostty's CPU over 20 s runs at 213x171 averaged 5.7 s with none,
+/// 5.6 with one and 5.8 with two, when runs of the same setting differed by up to 0.95.
+pub const DEFAULT_HEAD_FALLOFF: u8 = 2;
 
 impl Theme {
     #[must_use]
@@ -168,6 +188,7 @@ impl Theme {
             rainbow,
             terminal_palette: None,
             levels: DEFAULT_LEVELS,
+            head_falloff: DEFAULT_HEAD_FALLOFF,
         }
     }
 
@@ -177,15 +198,7 @@ impl Theme {
     /// and infinities included.
     #[must_use]
     pub fn color(&self, glow: f32, is_head: bool, hue_shift: f32) -> Rgb {
-        let (bright, dim, head) = if self.rainbow {
-            let b = hsv_to_rgb(hue_shift.rem_euclid(1.0), 0.85, 1.0);
-            (b, scale(b, 0.18), head_tint(b))
-        } else if let Some(palette) = self.terminal_palette {
-            let b = palette[palette_slot(hue_shift, palette.len())];
-            (b, scale(b, 0.18), head_tint(b))
-        } else {
-            (self.bright, self.dim, self.head)
-        };
+        let (bright, dim, head) = self.ramp(hue_shift);
 
         if is_head {
             return head;
@@ -200,6 +213,31 @@ impl Theme {
         // Quantise *after* the gamma so the steps are evenly spaced in the
         // output colour rather than bunched at the dim end.
         lerp(dim, bright, self.quantise(t.powf(1.7)))
+    }
+
+    /// The brightest body colour, the dimmest, and the head's, at this hue.
+    fn ramp(&self, hue_shift: f32) -> (Rgb, Rgb, Rgb) {
+        if self.rainbow {
+            let b = hsv_to_rgb(hue_shift.rem_euclid(1.0), 0.85, 1.0);
+            (b, scale(b, 0.18), head_tint(b))
+        } else if let Some(palette) = self.terminal_palette {
+            let b = palette[palette_slot(hue_shift, palette.len())];
+            (b, scale(b, 0.18), head_tint(b))
+        } else {
+            (self.bright, self.dim, self.head)
+        }
+    }
+
+    /// `body` as it looks `rows` behind a head, 1 being the next cell up.
+    #[must_use]
+    pub fn behind_head(&self, body: Rgb, rows: u16, hue_shift: f32) -> Rgb {
+        if rows == 0 || rows > u16::from(self.head_falloff) {
+            return body;
+        }
+        match HEAD_FALLOFF.get(usize::from(rows) - 1) {
+            Some(&t) => lerp(body, self.ramp(hue_shift).2, t),
+            None => body,
+        }
     }
 
     /// Snap to the nearest of `levels` steps. Holding a cell's colour steady

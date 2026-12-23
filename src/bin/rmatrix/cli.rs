@@ -6,7 +6,7 @@
 use anyhow::{Context, Result, bail};
 use clap::Parser;
 use rmatrix::charset::{is_wide, is_zero_width};
-use rmatrix::{BaseColor, Charset, Config, Depth, Levels};
+use rmatrix::{BaseColor, Charset, Config, DEFAULT_HEAD_FALLOFF, Depth, Levels, MAX_HEAD_FALLOFF};
 use std::str::FromStr;
 use std::time::Duration;
 
@@ -44,8 +44,9 @@ pub(crate) struct Args {
     #[arg(short = 'S', long, default_value_t = 1.0)]
     pub(crate) speed: f32,
 
-    /// Frame rate cap. Output volume scales linearly with this, and the
-    /// terminal — not rmatrix — is what pays for it.
+    /// Frame rate cap. A weak lever on output: a longer frame has more to
+    /// repaint, so halving the rate saves about a fifth, not half. Reach for
+    /// `--levels`, `--density` and `--tail-max` first.
     #[arg(long, default_value_t = 30)]
     pub(crate) fps: u16,
 
@@ -74,6 +75,13 @@ pub(crate) struct Args {
     /// Glyph churn rate (screens per second); 0 disables
     #[arg(short = 'm', long, default_value_t = 0.35)]
     pub(crate) mutate: f32,
+
+    /// Glyphs behind the head that the white bleeds back over (0-2)
+    ///
+    /// 0 leaves each head a single white glyph, and on a big window saves about
+    /// a fifth of the output.
+    #[arg(long, value_name = "N", default_value_t = DEFAULT_HEAD_FALLOFF)]
+    pub(crate) head_falloff: u8,
 
     /// Bold glyphs
     #[arg(short = 'b', long)]
@@ -185,6 +193,12 @@ pub(crate) fn validate(args: &Args) -> Result<Settings> {
     }
     if !args.mutate.is_finite() || args.mutate < 0.0 {
         bail!("--mutate must be zero or positive, got {}", args.mutate);
+    }
+    if args.head_falloff > MAX_HEAD_FALLOFF {
+        bail!(
+            "--head-falloff must be between 0 and {MAX_HEAD_FALLOFF}, got {}",
+            args.head_falloff
+        );
     }
     if args.charset == Charset::Custom && args.custom.is_empty() {
         bail!("--charset custom needs --custom <GLYPHS>");
@@ -359,6 +373,16 @@ mod tests {
     }
 
     #[test]
+    fn a_falloff_longer_than_the_theme_can_draw_is_rejected() {
+        assert_eq!(args().head_falloff, 2, "what a bare `rmatrix` draws");
+        for (n, ok) in [(0, true), (1, true), (2, true), (3, false), (255, false)] {
+            let mut a = args();
+            a.head_falloff = n;
+            assert_eq!(validate(&a).is_ok(), ok, "--head-falloff {n}");
+        }
+    }
+
+    #[test]
     fn nonpositive_speed_is_rejected() {
         for sp in [0.0, -1.0, f32::INFINITY] {
             let mut a = args();
@@ -516,7 +540,7 @@ mod tests {
         // These two defaults exist to keep output volume down; if someone raises
         // them casually, this test should make them think about it first.
         let a = args();
-        assert_eq!(a.fps, 30, "fps default drives output volume linearly");
+        assert_eq!(a.fps, 30, "the README's figures are all at the default fps");
         assert_eq!(
             a.levels,
             Levels::Auto,
