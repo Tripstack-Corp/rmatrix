@@ -25,8 +25,9 @@ const float THRESHOLD = 0.75;
 const float KNEE = 0.25;
 
 // How much light is added; 0 is off. This is the halo's brightness and nothing
-// else, so it is the first thing to turn if the whole effect is too much.
-const float STRENGTH = 1.80;
+// else, so it is the first thing to turn if the whole effect is too much. Set by
+// eye on moving rain in Ghostty, where 1.80 was slightly too strong.
+const float STRENGTH = 1.40;
 
 // How far the glow reaches, in physical pixels. About one glyph's width reads
 // as light; much more reads as fog. This suits a Retina display, where a glyph
