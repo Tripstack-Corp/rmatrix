@@ -160,6 +160,9 @@ Do not commit or push unless asked.
 
 ## Releasing
 
+Every release has an entry in `CHANGELOG.md`, written for someone deciding whether
+to upgrade. Date it when you tag.
+
 Tags drive `.github/workflows/release.yml`. Published artifacts are
 **immutable**: the workflow refuses to overwrite a release that already has
 assets, because users may have verified against the old checksums. If a release

@@ -528,6 +528,8 @@ colour ramp, `charset.rs` the glyph sets, `render.rs` the only module that write
 bytes. `main.rs` is a thin CLI and terminal-state wrapper, so everything else is
 testable without a tty.
 
+What changed in each release is in [CHANGELOG.md](CHANGELOG.md).
+
 ## License
 
 MIT — see [LICENSE](LICENSE).

@@ -3,7 +3,7 @@
 # unrelated project. Both the binary and the library keep the name `rmatrix`, so
 # nothing about using it changes — only what you type to install it.
 name = "rmatrix-reloaded"
-version = "0.4.0"
+version = "0.5.0"
 edition = "2024"
 # The let-chains in rain.rs and palette.rs need 1.88; 1.87 refuses them. No
 # dependency asks for more than 1.85. CI builds with exactly this version, so it
