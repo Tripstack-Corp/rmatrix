@@ -95,6 +95,8 @@ alternative is tempting, say why it lost.
   fix and confirm it fails. `discarding_an_already_drawn_frame_corrupts_the_screen`
   is a negative control that exists purely to prove the other tests can detect
   corruption at all.
+- The clips in the README show the defaults. When a default changes how the rain
+  looks, record them again with `scripts/record-demo.sh` and look at the result.
 - Every behavioural claim gets a test. Every README performance claim gets a
   reproducible harness.
 - **What only a real terminal can show goes in `tests/tui.rs`.** The state the

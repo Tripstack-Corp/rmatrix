@@ -8,7 +8,7 @@ Digital rain for modern terminals. Written in Rust, no ncurses.
 
 ![rmatrix running in a terminal](https://raw.githubusercontent.com/Tripstack-Corp/rmatrix/main/docs/demo.gif)
 
-<sub>Defaults, no flags. ([Sharper MP4](docs/demo.mp4) — GitHub will not play video inline in a README.)</sub>
+<sub>Default settings, in an 80×24 terminal. ([MP4](docs/demo.mp4))</sub>
 
 ```sh
 rmatrix
