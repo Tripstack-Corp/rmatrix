@@ -92,9 +92,13 @@ the one list of what has to be undone. On a normal exit the writer thread sends
 it after the last frame, so the two cannot be interleaved. Errors and the panic
 hook go through `restore`, which first stops the writer from sending more.
 
-Ctrl-C is read as a key, because raw mode turns off the signal. Signals sent from
-outside, such as `kill`, are not handled, and leave the terminal in the
-alternate screen.
+Ctrl-C is read as a key, because raw mode turns off the signal. When SIGHUP,
+SIGINT or SIGTERM is sent from outside, as `kill` does, a thread in `signals.rs`
+restores the terminal and then lets the signal end the process. It does not ask
+the event loop to stop, because once the terminal has gone the loop may never
+answer; `signals.rs` has the measurement. A terminal that has stopped reading
+gets a second to take the restore sequence. SIGKILL cannot be caught, so
+`kill -9` still leaves the terminal as it was.
 
 `palette.rs` asks the terminal for its colours, once, before the loop starts
 reading input. A reply that arrived later would be taken for typing.

@@ -4,6 +4,15 @@ What changed for people who run rmatrix or build on the library. The commit
 messages have the reasoning and the measurements. While the version starts with
 0, a minor bump may break the library's API; the notes say when it does.
 
+## Unreleased
+
+### Fixed
+
+- Stopping rmatrix with `kill` or `pkill` puts the terminal back. It used to
+  leave the alternate screen on, the cursor hidden and typing invisible, and
+  after `--screensaver` the mouse typed escape codes into the shell. `kill -9`
+  still does, because no program can catch it. (#28)
+
 ## 0.5.0 (2026-12-23)
 
 **A seed now gives a different animation than it did in 0.4.0.** From here on it
