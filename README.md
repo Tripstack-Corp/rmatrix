@@ -6,9 +6,10 @@ Digital rain for modern terminals. Written in Rust, no ncurses.
 [![CI](https://github.com/Tripstack-Corp/rmatrix/actions/workflows/ci.yml/badge.svg)](https://github.com/Tripstack-Corp/rmatrix/actions/workflows/ci.yml)
 [![license](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-![rmatrix running in a terminal](https://raw.githubusercontent.com/Tripstack-Corp/rmatrix/main/docs/demo.gif)
+![rmatrix in Ghostty, with the glow shader](https://raw.githubusercontent.com/Tripstack-Corp/rmatrix/main/docs/glow.webp)
 
-<sub>Default settings, in an 80×24 terminal. ([MP4](docs/demo.mp4))</sub>
+<sub>Default settings, in Ghostty with the optional [glow shader](#glow-in-ghostty).
+Other terminals show [the same rain without the halo](#usage). ([MP4](docs/glow.mp4))</sub>
 
 ```sh
 rmatrix
@@ -100,6 +101,12 @@ cargo build --release && cp target/release/rmatrix ~/.local/bin/
 ```
 
 ## Usage
+
+Run `rmatrix`, with no options, and any truecolor terminal shows this:
+
+![rmatrix running in a terminal](https://raw.githubusercontent.com/Tripstack-Corp/rmatrix/main/docs/demo.gif)
+
+<sub>Default settings, in an 80×24 terminal. ([MP4](docs/demo.mp4))</sub>
 
 ```
 rmatrix [OPTIONS]
@@ -359,7 +366,7 @@ rmatrix -c ascii --tail-max 40 -d 0.75
 
 ![rmatrix in the Matrix Code NFI font](https://raw.githubusercontent.com/Tripstack-Corp/rmatrix/main/docs/font.gif)
 
-<sub>The same program as the clip at the top, in Matrix Code NFI. Note the
+<sub>The same program as the clips above, in Matrix Code NFI. Note the
 mirrored letterforms — that is the font, not the charset. ([MP4](docs/font.mp4))</sub>
 
 That font is Basic Latin only — it maps ASCII to Matrix glyphs and has no
@@ -374,7 +381,8 @@ frame, for no extra output at all. The shader is
 [`contrib/ghostty/bloom.glsl`](contrib/ghostty/bloom.glsl), which is also in the
 release tarballs.
 
-Run it in a window of its own. On macOS:
+The clip at the top of this page is what it looks like. Run it in a window of its
+own. On macOS:
 
 ```sh
 open -na Ghostty.app --args \
