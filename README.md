@@ -331,34 +331,13 @@ those draws it can actually take.
 
 ### Things that didn't work
 
-Kept here because they look obviously correct and aren't:
+Several obvious optimisations made things worse, or did nothing. They are written
+up in [ARCHITECTURE.md](ARCHITECTURE.md#things-that-didnt-work) so that nobody has
+to try them twice.
 
-- **Column-major scanning.** A column is one drop's fade, so its colours are
-  coherent and the pen should be reusable. It measured ~11% *worse*: at ~7%
-  damage, lit cells are sparse in both axes, so neighbouring cells are rarely
-  both damaged, and scanning by column trades cheap same-row `MoveRight` hops
-  (4.7 bytes) for absolute moves (8.2 bytes).
-- **Discarding whole frames under back-pressure.** The obvious way to bound a
-  write queue, and it corrupts the screen: the damage tracker records every cell
-  it emitted, so a discarded frame leaves those cells permanently stale. Busy
-  rain usually scrubs the smear away within a second, which is what makes the bug
-  so easy to ship — but pause it and the smear is there for good. Skipping the
-  *draw* instead is free and exact. See `tests/coalescing.rs`.
-- **Raising the `dt` clamp on its own.** With writes still on the simulation
-  thread, a bigger clamp means bigger steps, which means bigger frames, which
-  means longer blocking writes: tick p95 got ~3.7× worse (39 ms → 145 ms).
-- **Polling the writer faster than the frame clock** (120 Hz instead of 30) to
-  keep the pipe fed after a write completes. Worth ~10% more displayed frames
-  against a steadily throttled reader, but ~10% *fewer* against a hitching one,
-  and it makes the sim step at 120 Hz for no visible benefit. A wash; dropped.
-- **Dropping glyph churn** (`-m 0`) saves only ~2%. Churn rewrites glyphs but
-  those cells are usually already being repainted for their colour.
-
-Reusing the pen for imperceptible colour deltas *did* pay, but modestly — 7%.
-
-Reproduce any of this with `cargo run --release --example perf`, which breaks
-output down by escape-sequence type and runs the comparisons above. Single seeds
-differ from each other by several percent, so every figure is the mean of eight.
+Reproduce the output tables above with `cargo run --release --example perf`,
+which also breaks output down by escape-sequence type. Single seeds differ from
+each other by several percent, so every figure is the mean of eight.
 
 ## Fonts
 
@@ -523,10 +502,7 @@ brew tap microsoft/tui-test && brew install tui-test
 cargo test --test tui -- --ignored
 ```
 
-Layout: `rain.rs` is the model (glow-decay grid, no rendering), `theme.rs` the
-colour ramp, `charset.rs` the glyph sets, `render.rs` the only module that writes
-bytes. `main.rs` is a thin CLI and terminal-state wrapper, so everything else is
-testable without a tty.
+How it is put together, and why, is in [ARCHITECTURE.md](ARCHITECTURE.md).
 
 What changed in each release is in [CHANGELOG.md](CHANGELOG.md).
 

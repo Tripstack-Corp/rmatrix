@@ -9,6 +9,8 @@ follows, not aspirations.
 
 ## Layout
 
+How the pieces work together, and why, is in `ARCHITECTURE.md`.
+
 ```
 src/            the library — everything with behaviour lives here
   rain.rs       the simulation: cells, drops, glow, decay
@@ -146,9 +148,9 @@ parsing what it was sent. So:
   animation for a fixed seed — a single-seed comparison then measures a
   different realisation, not your change. Average over seeds when that happens.
 
-Things already tried and rejected are documented in the README under "things
-that didn't work". Read it before optimising; column-major scanning has been
-measured and it is worse.
+Things already tried and rejected are documented in `ARCHITECTURE.md` under
+"Things that didn't work". Read it before optimising, and add to it when an
+experiment fails; column-major scanning has been measured and it is worse.
 
 ## Commits
 
