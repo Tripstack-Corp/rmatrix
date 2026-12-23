@@ -5,7 +5,10 @@
 //! parse and re-render every escape sequence we emit, so output volume shows up
 //! as *its* CPU, not ours.
 
-use rmatrix::{Config, DEFAULT_COLOR_TOLERANCE, Depth, Rain, Renderer, Theme};
+use rmatrix::{
+    Config, DEFAULT_COLOR_TOLERANCE, DEFAULT_TERMINAL_PALETTE, Depth, Rain, Renderer, Theme,
+    auto_levels,
+};
 use std::time::{Duration, Instant};
 
 /// The shipped default frame rate. Every scene steps at its own rate and
@@ -25,6 +28,13 @@ const FRAMES: usize = 600;
 const SEEDS: u64 = 8;
 
 /// Defaults everywhere, so a table only has to say what it changes.
+#[derive(Clone, Copy, PartialEq)]
+enum Colours {
+    Green,
+    Terminal,
+    Rainbow,
+}
+
 #[derive(Clone, Copy)]
 struct Scene {
     w: u16,
@@ -35,6 +45,7 @@ struct Scene {
     mutate: f32,
     density: f32,
     tail_max: f32,
+    colours: Colours,
 }
 
 impl Scene {
@@ -48,6 +59,7 @@ impl Scene {
             mutate: 0.35,
             density: 0.55,
             tail_max: 26.0,
+            colours: Colours::Green,
         }
     }
 
@@ -94,7 +106,8 @@ fn run(s: &Scene, seed: u64) -> Cost {
             ..Config::default()
         },
     );
-    let mut theme = Theme::from_base((0, 255, 65), false);
+    let mut theme = Theme::from_base((0, 255, 65), s.colours == Colours::Rainbow);
+    theme.terminal_palette = (s.colours == Colours::Terminal).then_some(DEFAULT_TERMINAL_PALETTE);
     theme.levels = s.levels;
     let mut rr = Renderer::new(s.w, s.h);
     rr.set_color_tolerance(s.tolerance);
@@ -196,6 +209,8 @@ fn main() {
     breakdown();
     println!();
     ab();
+    println!();
+    colour_modes();
     println!();
     fps_sweep();
 }
@@ -324,6 +339,36 @@ fn ab() {
             c.bytes,
             mb_per_s(&c, s.fps)
         );
+    }
+}
+
+/// What each kind of `--color` costs with every other setting left alone.
+fn colour_modes() {
+    println!("colour mode vs output, at the levels auto picks:");
+    println!(
+        "{:>10} {:>10} {:>11} {:>10} {:>9}",
+        "size", "colour", "bytes/f", "MB/s@30", "dmg%"
+    );
+    for (w, h) in [(200u16, 50u16), (204, 175)] {
+        for (name, colours) in [
+            ("green", Colours::Green),
+            ("terminal", Colours::Terminal),
+            ("rainbow", Colours::Rainbow),
+        ] {
+            let s = Scene {
+                levels: auto_levels(usize::from(w) * usize::from(h)),
+                colours,
+                ..Scene::new(w, h)
+            };
+            let c = measure(&s);
+            println!(
+                "{:>10} {name:>10} {:>11.0} {:>9.2}M {:>8.1}%",
+                format!("{w}x{h}"),
+                c.bytes,
+                mb_per_s(&c, s.fps),
+                c.damaged / s.cells() * 100.0,
+            );
+        }
     }
 }
 

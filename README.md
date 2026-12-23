@@ -230,6 +230,20 @@ case — 204×175 is 35,700 cells, eighteen times a stock 80×24. Measured there
 Density and tail length matter as much as `--levels`: they set how many cells are
 lit at all, and dense-and-long roughly doubles it.
 
+The colour mode matters much less. With everything else at its default:
+
+| `--color` | 200×50 | cells repainted | 204×175 | cells repainted |
+|---|---|---|---|---|
+| `green`, or any single colour | 19,166 | 9.7% | 46,924 | 6.9% |
+| `terminal` | 20,579 | 9.7% | 52,069 | 6.9% |
+| `rainbow` | 21,222 | 10.1% | 54,874 | 7.3% |
+
+Both of the others pay for neighbouring columns being different colours, so the
+pen has to be set more often. Rainbow used to cost three times as much as green
+(144,221 bytes/frame at 204×175), because its hue drifts a hair every frame and
+every lit cell was repainted for it. Now a cell waits until the drift is large
+enough to see.
+
 One measurement trap worth knowing if you benchmark this yourself: the slowest
 drops fall at 6 rows/sec, so a 175-row window needs ~29 *seconds* of simulated
 time before the screen is full. Warming up for two seconds measures a half-empty
