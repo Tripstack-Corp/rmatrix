@@ -250,6 +250,33 @@ fn being_killed_hands_the_terminal_back_and_still_counts_as_being_killed() {
 
 #[test]
 #[ignore = "needs tui-test: brew tap microsoft/tui-test && brew install tui-test"]
+fn failing_to_start_leaves_the_screen_alone() {
+    // Leaving an alternate screen that was never entered is not a no-op: Ghostty
+    // moves the cursor to the top left, and whatever the shell prints next lands
+    // on top of what was there. With no terminal to put in raw mode, rmatrix
+    // gives up before it has touched the screen, so there is nothing to undo. A
+    // signal that arrives before setup is the same case with worse timing.
+    //
+    // Perl because macOS has no `setsid` command, and a session of its own is
+    // what takes /dev/tty away.
+    let script = r#"printf 'first line\nsecond line\n'
+        perl -MPOSIX=setsid -e 'if (fork) { wait } else {
+            setsid; open STDIN, "<", "/dev/null"; exec @ARGV }' "$0" 2>/dev/null
+        echo afterwards; sleep 30"#;
+    let s = Session::start(
+        "no-start",
+        None,
+        "/bin/sh",
+        &["-c", script, env!("CARGO_BIN_EXE_rmatrix")],
+    );
+    assert!(s.holds(&["expect", "text", "afterwards", "--timeout", "3000"]));
+    let screen = s.ok(&["text"]);
+    let lines: Vec<&str> = screen.lines().take(3).map(str::trim_end).collect();
+    assert_eq!(lines, ["first line", "second line", "afterwards"]);
+}
+
+#[test]
+#[ignore = "needs tui-test: brew tap microsoft/tui-test && brew install tui-test"]
 fn normal_mode_leaves_the_mouse_to_the_terminal() {
     // Capturing the mouse takes text selection away from the user, which is
     // only worth it when any input is meant to end the program.

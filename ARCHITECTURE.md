@@ -90,7 +90,9 @@ stays on time and no change is lost.
 `term.rs` enters raw mode and the alternate screen, and `restore_sequence` is
 the one list of what has to be undone. On a normal exit the writer thread sends
 it after the last frame, so the two cannot be interleaved. Errors and the panic
-hook go through `restore`, which first stops the writer from sending more.
+hook go through `restore`, which first stops the writer from sending more. Nothing
+is sent if `setup` never got to the screen, because undoing what was not done
+moves the cursor.
 
 Ctrl-C is read as a key, because raw mode turns off the signal. When SIGHUP,
 SIGINT or SIGTERM is sent from outside, as `kill` does, a thread in `signals.rs`
