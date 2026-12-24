@@ -41,23 +41,31 @@ defaults and 204×175 cells:
 | | GPU power | GPU busy |
 |---|---|---|
 | no shader | 0.3 W | 17% |
-| `SAMPLES` 48 | 3.6 W | 40% |
-| `SAMPLES` 64 | 5.7 W | 43% |
-| **`SAMPLES` 96** (as shipped) | **14.7 W** | **59%** |
+| **32 samples, rotated** (as shipped) | **2.2 W** | **37%** |
+| 48 samples, rotated | 4.8 W | 43% |
+| 64 samples | 5.6 W | 44% |
+| 64 samples, rotated | 8.4 W | 49% |
+| 96 samples (as shipped in 0.5.0) | 14.6 W | 59% |
 
-Go by the power. The busy figure hides most of the difference, because without
-the shader the GPU idles along at its lowest clock and at 96 it runs at its
-highest. On battery that matters. A smaller window should cost less, since the work
-goes with the number of pixels, but only full screen was measured. Fewer samples
-leave the halo rougher: at 40 it is visibly speckled.
+Go by the power. The busy figure hides most of the difference, because the GPU
+also raises its clock as the work grows, and at 96 samples it runs at its highest.
+On battery that matters. A smaller window should cost less, since the work goes
+with the number of pixels, but only full screen was measured.
+
+Rotated means `ROTATE` is on: each pixel takes its samples at a different angle,
+so what too few of them miss turns into fine grain instead of speckle around
+every glyph. It costs something itself, and it is what makes 32 samples enough.
+Without it, 40 are visibly speckled. Next to 64 samples without it, on moving
+rain, 32 with it could not be told apart.
 
 Each row is the mean of four 45 s runs, interleaved, started once the screen had
-filled. Power is the GPU's own energy counter, so it leaves out the rest of the
+filled. The first row comes from an earlier set, measured the same way, in which
+64 and 96 samples came out within 0.1 W of the figures here. Power is the GPU's own energy counter, so it leaves out the rest of the
 machine.
 
 ## Settings
 
 The settings are named constants at the top of the file. `RADIUS` is in physical
-pixels and is set for a Retina display, so on an ordinary one halve it and
-quarter `SAMPLES`. If nothing glows, Ghostty skipped the shader; it says why
+pixels and is set for a Retina display, so on an ordinary one halve it and leave
+`SAMPLES` alone. If nothing glows, Ghostty skipped the shader; it says why
 only in its log.

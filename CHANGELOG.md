@@ -21,6 +21,12 @@ break the library's API; the notes say when it does.
 - The command for the Ghostty glow sets a black background. On a light theme the
   shader washed the rain out almost completely.
 
+### Changed
+
+- The Ghostty glow takes far less power: 2.2 W of GPU at full screen on an M4 Pro,
+  where it took 14.6 W. It samples 32 points around each pixel instead of 96, at a
+  different angle in each one, which keeps the halo from going speckled.
+
 ## 0.5.0 (2026-12-23)
 
 **A seed now gives a different animation than it did in 0.4.0.** From here on it

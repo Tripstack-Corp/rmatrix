@@ -34,19 +34,23 @@ const float STRENGTH = 1.40;
 
 // How far the glow reaches, in physical pixels. About one glyph's width reads
 // as light; much more reads as fog. This suits a Retina display, where a glyph
-// is some 17 pixels wide; halve it on an ordinary one. Raise SAMPLES with it.
+// is some 17 pixels wide; halve it on an ordinary one. If you raise it, raise
+// SAMPLES too.
 const float RADIUS = 16.0;
 
-// Texture reads per pixel, and so what this costs the GPU. A glyph's strokes are
-// about 3 pixels wide, and samples further apart than that step over them: 40 in
-// this radius leaves the halo visibly speckled, 96 leaves it smooth. The number
-// needed goes with the square of RADIUS, so a quarter will do at half of it.
-const int SAMPLES = 96;
+// Texture reads per pixel, and so what this costs the GPU: full screen on an M4
+// Pro, 2.2 W at 32 against 14.6 W at 96, which this used to be. A glyph's strokes
+// are about 3 pixels wide, and samples further apart than that step over them, so
+// 32 only works with ROTATE. Without it 40 is still visibly speckled. Chosen by
+// eye on moving rain, side by side with 64 unrotated: no difference to be seen.
+const int SAMPLES = 32;
 
 // Starts the spiral at a different angle in each pixel, so that what too few
 // samples miss shows as fine grain and not as speckle repeated around every
 // glyph. The angle depends only on where the pixel is, so the grain holds still.
-const bool ROTATE = false;
+// It is not free, and only pays when samples are scarce: at 64 it takes 8.4 W
+// against 5.6 W without, and the halo is no closer to a perfect one.
+const bool ROTATE = true;
 
 // Turning by the golden angle each step spreads the samples evenly over a disc
 // with no rings or spokes.
