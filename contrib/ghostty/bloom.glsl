@@ -43,6 +43,11 @@ const float RADIUS = 16.0;
 // needed goes with the square of RADIUS, so a quarter will do at half of it.
 const int SAMPLES = 96;
 
+// Starts the spiral at a different angle in each pixel, so that what too few
+// samples miss shows as fine grain and not as speckle repeated around every
+// glyph. The angle depends only on where the pixel is, so the grain holds still.
+const bool ROTATE = false;
+
 // Turning by the golden angle each step spreads the samples evenly over a disc
 // with no rings or spokes.
 const float GOLDEN_ANGLE = 2.39996323;
@@ -56,16 +61,24 @@ vec3 emitted(vec2 uv) {
     return c * smoothstep(THRESHOLD - KNEE, THRESHOLD + KNEE, dot(c, LUMA));
 }
 
+// An angle for a pixel, from its position: interleaved gradient noise (Jimenez,
+// 2014). It leaves as much grain as the usual hash of a large sine, but does not
+// depend on how a GPU rounds one.
+float turn(vec2 pixel) {
+    return 6.28318531 * fract(52.9829189 * fract(dot(pixel, vec2(0.06711056, 0.00583715))));
+}
+
 void mainImage(out vec4 fragColor, in vec2 fragCoord) {
     vec2 uv = fragCoord / iResolution.xy;
     vec4 frame = texture(iChannel0, uv);
 
+    float start = ROTATE ? turn(fragCoord) : 0.0;
     vec3 glow = vec3(0.0);
     float total = 0.0;
     for (int i = 0; i < SAMPLES; i++) {
         // The square root makes the samples even by area, not bunched centrally.
         float reach = sqrt((float(i) + 0.5) / float(SAMPLES));
-        float angle = float(i) * GOLDEN_ANGLE;
+        float angle = start + float(i) * GOLDEN_ANGLE;
         vec2 offset = vec2(cos(angle), sin(angle)) * reach * RADIUS;
         // Gaussian, falling to 5% at the edge so the halo has no visible rim.
         float weight = exp(-3.0 * reach * reach);
