@@ -126,16 +126,19 @@ Both figures are for the Ghostty process, from the kernel's own accounting
 (`proc_pid_rusage`). The cells were stretched sideways to fit that grid to a
 landscape screen.
 
-**Start the terminal the way people do** if you repeat this. Opened normally,
-Ghostty takes 24% of a core here and does 93% of it on the efficiency cores.
-Started by running its binary from a shell, it does about half on the performance
-cores and takes 14%, for the same rain and the same instructions. CPU seconds
-only compare between runs started the same way.
+There are two traps if you benchmark this yourself.
 
-One measurement trap worth knowing if you benchmark this yourself: the slowest
-drops fall at 6 rows/sec, so a 175-row window needs ~29 *seconds* of simulated
-time before the screen is full. Warming up for two seconds measures a half-empty
-screen and flatters every number by about 2×.
+**A tall window takes half a minute to fill.** The slowest drops fall at 6
+rows/sec, so a 175-row window needs ~29 *seconds* of simulated time before the
+screen is full. Warming up for two seconds measures a half-empty screen and
+flatters every number by about 2×.
+
+**Ghostty's CPU time depends on how it was launched.** Opened normally, it takes
+24% of a core here and does 93% of that on the efficiency cores. Started by
+running its binary from a shell, it takes 14% for the same rain, because about
+half runs on the performance cores. The instruction counts agree within 5%, so
+instructions are the unit to compare. CPU seconds only compare between runs
+launched the same way, as all of those in the table above were.
 
 ## Frame rate is a weak lever
 
