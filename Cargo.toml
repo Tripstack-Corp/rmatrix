@@ -36,7 +36,9 @@ path = "src/bin/rmatrix/main.rs"
 anyhow = "1.0.104"
 clap = { version = "4.6.6", features = ["derive"] }
 crossterm = "0.29.0"
-rand = "0.10.2"
+# `chacha` is there to name the generator (src/rain.rs). It turns on a crate that
+# rand already builds for its own default one, so it adds nothing to the build.
+rand = { version = "0.10.2", features = ["chacha"] }
 # For one call: putting our own handle on /dev/tty into non-blocking mode, so
 # `--color terminal` can wait for the palette reply without poll(2), which
 # macOS does not support on terminals (see src/bin/rmatrix/palette.rs). std
