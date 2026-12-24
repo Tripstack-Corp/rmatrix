@@ -17,7 +17,10 @@ break the library's API; the notes say when it does.
   used to jump to the top left, and the shell carried on over what was there.
 - Ending a tmux lock with rmatrix as the `lock-command` could leave line wrap off
   in the terminal tmux runs in, and long lines then printed on top of
-  themselves. rmatrix no longer turns line wrap off at all.
+  themselves. rmatrix no longer runs with line wrap off.
+- `-c greek` keeps its columns in terminals set to draw Greek two columns wide.
+  Each letter used to push the rest of its row to the right. A letter can still
+  cover the one next to it. The same goes for `--custom` with letters like these.
 - The command for the Ghostty glow sets a black background. On a light theme the
   shader washed the rain out almost completely.
 

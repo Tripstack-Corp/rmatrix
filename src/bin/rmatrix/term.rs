@@ -105,7 +105,8 @@ impl Sink {
 /// than about 4 KB of unread output, a pty reports itself drained at once.
 ///
 /// tmux sets all of this again itself, except line wrap, so we leave that alone:
-/// the renderer does without. See `Renderer::draw`.
+/// the renderer does without, except for the length of a single glyph now and
+/// then. See `Renderer::draw`.
 pub(crate) fn setup(bold: bool, screensaver: bool) -> Result<()> {
     // Locked throughout, so a signal finds the terminal either untouched or
     // completely set up. See `restore_for_good`.

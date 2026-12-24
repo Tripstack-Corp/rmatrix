@@ -13,6 +13,10 @@ use rmatrix::{Rain, Rgb, Theme};
 /// Line wrap is on, because we leave it as we found it (term.rs says why). A glyph
 /// in the last column leaves the cursor waiting there, and the next one would wrap
 /// and, on the bottom row, scroll. So only an absolute move may follow.
+///
+/// [`Term::with_wide_greek`] is a terminal set to draw ambiguous-width characters
+/// two columns wide. A glyph there also covers the cell to its right, and drawing
+/// over either half of it wipes the other.
 pub struct Term {
     w: usize,
     h: usize,
@@ -21,7 +25,12 @@ pub struct Term {
     y: usize,
     pen: Option<Rgb>,
     about_to_wrap: bool,
+    line_wrap: bool,
+    wide_greek: bool,
 }
+
+/// The right half of a glyph two columns wide.
+pub const COVERED: char = '\0';
 
 impl Term {
     pub fn new(w: usize, h: usize) -> Term {
@@ -33,7 +42,45 @@ impl Term {
             y: 0,
             pen: None,
             about_to_wrap: false,
+            line_wrap: true,
+            wide_greek: false,
         }
+    }
+
+    pub fn with_wide_greek(w: usize, h: usize) -> Term {
+        Term {
+            wide_greek: true,
+            ..Term::new(w, h)
+        }
+    }
+
+    fn put(&mut self, ch: char) {
+        let wide = self.wide_greek && ('\u{0370}'..='\u{03FF}').contains(&ch);
+        let columns = if wide { 2 } else { 1 };
+        if self.x + columns > self.w {
+            assert!(
+                !self.line_wrap,
+                "{ch:?} did not fit in the last column of row {} and wrapped",
+                self.y
+            );
+            // What becomes of it without wrap differs: VTE moves it one column to
+            // the left, xterm need not show it. Either way the cursor stays put.
+            self.about_to_wrap = true;
+            return;
+        }
+        let row = self.y * self.w;
+        if self.cells[row + self.x].0 == COVERED {
+            self.cells[row + self.x - 1].0 = ' ';
+        }
+        if self.x + columns < self.w && self.cells[row + self.x + columns].0 == COVERED {
+            self.cells[row + self.x + columns].0 = ' ';
+        }
+        self.cells[row + self.x] = (ch, self.pen);
+        if wide {
+            self.cells[row + self.x + 1] = (COVERED, self.pen);
+        }
+        self.about_to_wrap = self.x + columns == self.w;
+        self.x = (self.x + columns).min(self.w - 1);
     }
 
     pub fn feed(&mut self, bytes: &[u8]) {
@@ -65,12 +112,7 @@ impl Term {
                     assert!(self.y < self.h, "the renderer scrolled the screen");
                 }
                 '\r' => self.x = 0,
-                ch => {
-                    let idx = self.y * self.w + self.x;
-                    self.cells[idx] = (ch, self.pen);
-                    self.about_to_wrap = self.x + 1 == self.w;
-                    self.x = (self.x + 1).min(self.w - 1);
-                }
+                ch => self.put(ch),
             }
         }
     }
@@ -93,6 +135,10 @@ impl Term {
             'C' => {
                 assert!(!self.about_to_wrap, "a relative move from the last column");
                 self.x = (self.x + n.first().copied().unwrap_or(1)).min(self.w - 1);
+            }
+            'h' | 'l' => {
+                assert_eq!(params, "?7", "only line wrap is switched mid-frame");
+                self.line_wrap = final_byte == 'h';
             }
             'm' => {
                 // Only truecolor is exercised here, and only ever as a

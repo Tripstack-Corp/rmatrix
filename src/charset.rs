@@ -94,6 +94,20 @@ pub fn is_wide(c: char) -> bool {
         | 0x20000..=0x3FFFD)
 }
 
+/// Characters some terminals draw one column wide and others two.
+///
+/// Unicode calls Greek, among much else, ambiguous: one column, except where East
+/// Asian text is the custom, and most terminals have a setting for it. Nothing
+/// short of asking the terminal says which it is, so [`crate::render`] does not
+/// count on either after one of these.
+///
+/// Everything outside ASCII and the halfwidth forms counts, which is far more than
+/// Unicode's own list. A character wrongly included costs a few bytes of cursor
+/// movement; one wrongly left out shifts the rest of its row.
+pub(crate) fn may_be_wide(c: char) -> bool {
+    !(c.is_ascii() || matches!(c as u32, 0xFF61..=0xFFDC | 0xFFE8..=0xFFEE))
+}
+
 /// Characters that advance the cursor by nothing at all.
 ///
 /// The mirror of [`is_wide`]: a combining mark attaches to the glyph before it
@@ -218,6 +232,28 @@ mod tests {
                     "{cs:?} contains the zero-width glyph {c:?}"
                 );
             }
+        }
+    }
+
+    #[test]
+    fn greek_is_the_only_built_in_charset_whose_width_is_in_doubt() {
+        // Being in doubt costs a cursor move per glyph, about a fifth more
+        // output. The default charset must not start paying that.
+        for cs in [
+            Charset::Katakana,
+            Charset::Classic,
+            Charset::Ascii,
+            Charset::Alnum,
+            Charset::Binary,
+            Charset::Hex,
+            Charset::Symbols,
+        ] {
+            for c in cs.glyphs("") {
+                assert!(!may_be_wide(c), "{cs:?} contains {c:?}");
+            }
+        }
+        for c in Charset::Greek.glyphs("") {
+            assert!(may_be_wide(c), "{c:?} is ambiguous");
         }
     }
 
