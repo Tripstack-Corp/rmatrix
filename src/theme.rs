@@ -168,16 +168,15 @@ const HEAD_FALLOFF: [f32; 2] = [0.55, 0.25];
 /// The most cells [`Theme::head_falloff`] can cover.
 pub const MAX_HEAD_FALLOFF: u8 = HEAD_FALLOFF.len() as u8;
 
-/// Both cells, because it looks better, and in Ghostty it costs little.
+/// Both cells, because it looks better, and in Ghostty it costs next to nothing.
 ///
 /// It is not free in bytes. Every cell the head leaves behind is painted once
 /// more per blended step, each time in a colour the pen is not already on:
 /// +10.7% at 204x175 for one cell and +22.1% for two (8 levels, seeds averaged;
 /// examples/perf.rs). But it repaints few extra cells, 6.9% of the screen going
-/// to 7.7%, and what a terminal does with that was measured in Ghostty 1.4.0 at
-/// 204x175, eight 60 s runs each way: 3.1% more instructions (+-1.6). CPU time was
-/// 7.9 s with none and 8.5 s with two, too noisy to tell apart; a difference under
-/// 1.5 s could have been missed. docs/performance.md has the details.
+/// to 7.7%. Measured in Ghostty 1.4.0 at 204x175, eight 60 s runs each way, two
+/// cells take 1.7% more instructions (+-1.1) and no more CPU time: 14.4 s against
+/// 14.7, where 0.9 s would have shown. docs/performance.md has the details.
 ///
 /// That is Ghostty's answer only. iTerm2 at this size was not tested.
 pub const DEFAULT_HEAD_FALLOFF: u8 = 2;

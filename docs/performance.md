@@ -103,19 +103,18 @@ two, which is closer to the film. Turning it down saves some output:
 | 1 | 19,919 | +3.9% | 51,930 | +10.7% |
 | 2 (default) | 20,796 | +8.5% | 57,276 | +22.1% |
 
-It is on because it looks better and costs Ghostty little. Few extra cells are
-repainted (7.7% of the screen against 6.9% at 204×175), and this is what Ghostty
-itself spent on 60 seconds of full-screen rain at that size:
+It is on because it looks better and costs Ghostty next to nothing. Few extra
+cells are repainted (7.7% of the screen against 6.9% at 204×175), and this is what
+Ghostty itself spent on 60 seconds of full-screen rain at that size:
 
 | Ghostty 1.4.0, 204×175 | `--head-falloff 0` | `--head-falloff 2` | difference (95% interval) |
 |---|---|---|---|
-| CPU time, mean | 7.88 s | 8.51 s | +0.63 s (−0.44 to +1.70) |
-| CPU time, lowest to highest | 6.94 to 9.20 s | 7.15 to 10.39 s | |
-| Instructions, mean | 102.3 billion | 105.5 billion | +3.1% (+1.5 to +4.7) |
+| CPU time, mean | 14.75 s | 14.38 s | −0.36 s (−0.99 to +0.27) |
+| CPU time, lowest to highest | 14.10 to 15.85 s | 13.89 to 15.71 s | |
+| Instructions, mean | 103.9 billion | 105.7 billion | +1.7% (+0.6 to +2.8) |
 
-The extra work is real, and about 3%. Whether it shows up as CPU time this test
-cannot say: runs of the same setting differ too much, and it would have taken a
-difference of about 1.5 s, or 19%, to be seen reliably.
+There is a little more work to do, but it does not show up as CPU time. A
+difference of 0.9 s, or 6%, would have.
 
 **This is Ghostty only. iTerm2 at this size was not tested**, and it is the
 terminal that spends the most on parsing. There, or over a slow link where the
@@ -126,6 +125,12 @@ started 32 s in, once the screen had filled. MacBook Pro, M4 Pro, macOS 26.7.3.
 Both figures are for the Ghostty process, from the kernel's own accounting
 (`proc_pid_rusage`). The cells were stretched sideways to fit that grid to a
 landscape screen.
+
+**Start the terminal the way people do** if you repeat this. Opened normally,
+Ghostty takes 24% of a core here and does 93% of it on the efficiency cores.
+Started by running its binary from a shell, it does about half on the performance
+cores and takes 14%, for the same rain and the same instructions. CPU seconds
+only compare between runs started the same way.
 
 One measurement trap worth knowing if you benchmark this yourself: the slowest
 drops fall at 6 rows/sec, so a 175-row window needs ~29 *seconds* of simulated

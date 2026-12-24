@@ -149,6 +149,9 @@ optimising anything.
   | Ghostty 1.4.0, 213×171 | 4.80, 5.05 | 4.90, 4.84 |
   | iTerm2 3.7.10, 80×25 | 6.09, 6.16 | 6.15, 6.27 |
 
+  That is about 24% of a core for Ghostty, and docs/performance.md measures the same
+  at 204×175 over 60 s. (Both count the process's user and system time.)
+
   The same cells are repainted either way, and that appears to be what costs.
   Against that, it changes the user's palette, which `kill -9` leaves changed,
   and it needs signal handling to put it back in the other cases. Under tmux it
