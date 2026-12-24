@@ -169,7 +169,12 @@ Do not commit or push unless asked.
 ## Releasing
 
 Every release has an entry in `CHANGELOG.md`, written for someone deciding whether
-to upgrade. Date it when you tag.
+to upgrade. It is also the text of the GitHub release: `release.yml` publishes what
+`scripts/release-notes.sh <tag>` prints, and refuses a tag whose entry has no date.
+Date it when you tag.
+
+From 0.5.0 on a seed draws the same rain in every release, and `tests/seed.rs` holds
+us to it. If that test fails, the change is a breaking one.
 
 Tags drive `.github/workflows/release.yml`. Published artifacts are
 **immutable**: the workflow refuses to overwrite a release that already has

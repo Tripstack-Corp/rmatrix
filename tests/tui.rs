@@ -222,7 +222,7 @@ fn quitting_hands_the_terminal_back() {
 #[ignore = "needs tui-test: brew tap microsoft/tui-test && brew install tui-test"]
 fn being_killed_hands_the_terminal_back_and_still_counts_as_being_killed() {
     // Issue #28. `kill` used to end us with nothing undone: alternate screen
-    // on, cursor hidden, no wrapping, no echo. The screensaver is the case to
+    // on, cursor hidden, no echo. The screensaver is the case to
     // test because it also takes the mouse, and leaving that on types escape
     // codes into the shell at every twitch.
     //
@@ -246,6 +246,48 @@ fn being_killed_hands_the_terminal_back_and_still_counts_as_being_killed() {
             "line wrap left off after SIG{signal}"
         );
     }
+}
+
+#[test]
+#[ignore = "needs tui-test: brew tap microsoft/tui-test && brew install tui-test"]
+fn line_wrap_stays_on_because_nothing_may_get_to_turn_it_back_on() {
+    // As tmux's lock-command, a restore sequence the terminal is slow to read is
+    // thrown away when the lock ends. tmux puts everything else right itself, but
+    // not line wrap: the shell people came back to printed long lines on top of
+    // themselves. `kill -9` leaves no chance to restore anything at all.
+    let s = Session::rmatrix("wrap", &[]);
+    s.wait_until_drawing();
+    assert!(
+        s.ok(&["--json", "state"]).contains("\"wraparound\":true"),
+        "line wrap is off while running"
+    );
+}
+
+#[test]
+#[ignore = "needs tui-test: brew tap microsoft/tui-test && brew install tui-test"]
+fn failing_to_start_leaves_the_screen_alone() {
+    // Leaving an alternate screen that was never entered is not a no-op: Ghostty
+    // moves the cursor to the top left, and whatever the shell prints next lands
+    // on top of what was there. With no terminal to put in raw mode, rmatrix
+    // gives up before it has touched the screen, so there is nothing to undo. A
+    // signal that arrives before setup is the same case with worse timing.
+    //
+    // Perl because macOS has no `setsid` command, and a session of its own is
+    // what takes /dev/tty away.
+    let script = r#"printf 'first line\nsecond line\n'
+        perl -MPOSIX=setsid -e 'if (fork) { wait } else {
+            setsid; open STDIN, "<", "/dev/null"; exec @ARGV }' "$0" 2>/dev/null
+        echo afterwards; sleep 30"#;
+    let s = Session::start(
+        "no-start",
+        None,
+        "/bin/sh",
+        &["-c", script, env!("CARGO_BIN_EXE_rmatrix")],
+    );
+    assert!(s.holds(&["expect", "text", "afterwards", "--timeout", "3000"]));
+    let screen = s.ok(&["text"]);
+    let lines: Vec<&str> = screen.lines().take(3).map(str::trim_end).collect();
+    assert_eq!(lines, ["first line", "second line", "afterwards"]);
 }
 
 #[test]

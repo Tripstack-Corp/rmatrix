@@ -7,14 +7,21 @@
 use anyhow::{Context, Result};
 use crossterm::event::{DisableMouseCapture, EnableMouseCapture};
 use crossterm::style::{Attribute, SetAttribute};
-use crossterm::terminal::{
-    self, Clear, ClearType, DisableLineWrap, EnableLineWrap, EnterAlternateScreen,
-    LeaveAlternateScreen,
-};
+use crossterm::terminal::{self, Clear, ClearType, EnterAlternateScreen, LeaveAlternateScreen};
 use crossterm::{ExecutableCommand, QueueableCommand, cursor};
 use rmatrix::writer::{self, FrameWriter};
 use std::io::{Stdout, Write, stdout};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
+
+/// Whether [`setup`] has touched the screen, and so whether there is anything to
+/// undo. Leaving an alternate screen that was never entered is not a no-op:
+/// Ghostty moves the cursor to the top left, and the shell carries on from there,
+/// over whatever was on the screen.
+///
+/// Only read or written with stdout locked, which is what makes it true for the
+/// signal thread too.
+static TAKEN: AtomicBool = AtomicBool::new(false);
 
 /// Where drawn frames go.
 ///
@@ -89,11 +96,24 @@ impl Sink {
     }
 }
 
+/// Take the screen over.
+///
+/// Whatever is changed here may never be changed back. When a tmux lock ends,
+/// tmux calls `tcflush` on the terminal, and a restore sequence it has not read
+/// yet is thrown away. On macOS that takes a terminal 50 ms behind. Waiting with
+/// `tcdrain` cures it there, but on Linux, where the restore is lost behind more
+/// than about 4 KB of unread output, a pty reports itself drained at once.
+///
+/// tmux sets all of this again itself, except line wrap, so we leave that alone:
+/// the renderer does without, except for the length of a single glyph now and
+/// then. See `Renderer::draw`.
 pub(crate) fn setup(bold: bool, screensaver: bool) -> Result<()> {
+    // Locked throughout, so a signal finds the terminal either untouched or
+    // completely set up. See `restore_for_good`.
+    let mut out = stdout().lock();
     terminal::enable_raw_mode().context("entering raw mode")?;
-    let mut out = stdout();
+    TAKEN.store(true, Ordering::Relaxed);
     out.execute(EnterAlternateScreen)?;
-    out.execute(DisableLineWrap)?;
     out.execute(cursor::Hide)?;
     out.execute(Clear(ClearType::All))?;
     // Save the window title so the stats meter can borrow it and hand it back.
@@ -132,7 +152,6 @@ pub(crate) fn restore_sequence() -> Vec<u8> {
     // leaving it on after exit makes every mouse twitch type escape codes into
     // the shell. The panic hook has no idea which mode we were in.
     let _ = b.queue(DisableMouseCapture);
-    let _ = b.queue(EnableLineWrap);
     let _ = b.queue(LeaveAlternateScreen);
     b
 }
@@ -145,8 +164,10 @@ pub(crate) fn restore_sequence() -> Vec<u8> {
 /// after a frame, never inside one.
 pub(crate) fn restore() {
     writer::abort_all();
-    let mut out = stdout();
-    let _ = out.write_all(&restore_sequence());
+    let mut out = stdout().lock();
+    if TAKEN.load(Ordering::Relaxed) {
+        let _ = out.write_all(&restore_sequence());
+    }
     let _ = terminal::disable_raw_mode();
     let _ = out.flush();
 }
@@ -160,11 +181,16 @@ pub(crate) fn restore_for_good() {
     let _ = terminal::disable_raw_mode();
     writer::abort_all();
     let mut out = stdout().lock();
-    let _ = out.write_all(&restore_sequence());
-    let _ = out.flush();
+    // Again, now that `setup` cannot be halfway through: it may have turned raw
+    // mode on since.
+    let _ = terminal::disable_raw_mode();
+    if TAKEN.load(Ordering::Relaxed) {
+        let _ = out.write_all(&restore_sequence());
+        let _ = out.flush();
+    }
     // Keep the lock. The writer thread may have checked the abort latch just
     // before it was set and be waiting here with a frame, which would otherwise
-    // land on the user's main screen.
+    // land on the user's main screen. `setup` may be waiting here too.
     std::mem::forget(out);
 }
 

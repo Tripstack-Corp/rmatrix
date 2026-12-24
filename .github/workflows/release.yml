@@ -16,7 +16,22 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
+  # First, so that a tag with nothing to say for itself fails in seconds and not
+  # after the builds. A macOS runner can take hours to turn up.
+  notes:
+    name: release notes
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+
+      - env:
+          TAG: ${{ github.event.inputs.tag || github.ref_name }}
+        run: scripts/release-notes.sh "$TAG"
+
   build:
+    needs: notes
     name: ${{ matrix.target }}
     runs-on: ${{ matrix.os }}
     strategy:
@@ -83,6 +98,9 @@ jobs:
       actions: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The tag's own changelog, which on a manual run is not the default.
+          ref: ${{ github.event.inputs.tag || github.ref }}
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -125,9 +143,12 @@ jobs:
             echo "release $tag exists with no assets; completing the upload"
             gh release upload "$tag" dist/*
           else
+            # Not --generate-notes, even alongside: that appends the list of
+            # merged PRs, and the diff link does not come without it.
+            scripts/release-notes.sh "$tag" > notes.md
             gh release create "$tag" \
               --title "$tag" \
-              --generate-notes \
+              --notes-file notes.md \
               --verify-tag \
               dist/*
           fi

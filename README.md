@@ -167,6 +167,7 @@ release:
 open -na Ghostty.app --args \
   --custom-shader="$PWD/contrib/ghostty/bloom.glsl" \
   --custom-shader-animation=false \
+  --background=000000 \
   --window-save-state=never \
   -e "$(command -v rmatrix)"
 ```

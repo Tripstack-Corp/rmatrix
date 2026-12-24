@@ -4,9 +4,11 @@
 //! and flicker. We keep the previous frame and emit only the cells that actually
 //! changed, coalescing cursor moves and colour changes as we go.
 
+use crate::charset::may_be_wide;
 use crate::rain::Rain;
 use crate::theme::{Depth, Theme};
 use crossterm::style::{Color, Print, SetForegroundColor};
+use crossterm::terminal::{DisableLineWrap, EnableLineWrap};
 use crossterm::{QueueableCommand, cursor};
 use std::io::Write;
 
@@ -194,6 +196,7 @@ impl Renderer {
                     }
                 }
 
+                let mut width_known = true;
                 match want {
                     Some((ch, color)) => {
                         if !self
@@ -203,7 +206,18 @@ impl Renderer {
                             out.queue(SetForegroundColor(color))?;
                             self.cur_color = Some(color);
                         }
-                        out.queue(Print(ch))?;
+                        width_known = !may_be_wide(ch);
+                        if !width_known && x + 1 == self.w {
+                            // Two columns do not fit in the last one, so it would
+                            // wrap, and on the bottom row scroll the screen. Off
+                            // for this one glyph only, because wrap left off
+                            // outlives us: see `setup` in term.rs.
+                            out.queue(DisableLineWrap)?;
+                            out.queue(Print(ch))?;
+                            out.queue(EnableLineWrap)?;
+                        } else {
+                            out.queue(Print(ch))?;
+                        }
                         *slot = Some(Painted {
                             ch,
                             ideal: color,
@@ -216,9 +230,16 @@ impl Renderer {
                     }
                 }
 
-                // Line wrap is disabled, so the cursor stalls in the last column
-                // rather than moving on — don't track it there.
-                self.at = if x + 1 < self.w {
+                // After the last column the cursor waits to wrap, and terminals
+                // differ on what a relative move does from there. Forgetting
+                // where it is makes the next move absolute, which cancels the
+                // wrap everywhere, so line wrap can stay on.
+                //
+                // The same goes for a glyph that may have taken two columns.
+                // Counting it as one let every row of Greek drift right, wrap,
+                // and scroll the screen 6 times a second in xterm and 15 in VTE.
+                // Greek pays 17-20% more output for it, the default nothing.
+                self.at = if x + 1 < self.w && width_known {
                     Some((x + 1, y))
                 } else {
                     None

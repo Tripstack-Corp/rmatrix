@@ -1,10 +1,11 @@
 # Changelog
 
-What changed for people who run rmatrix or build on the library. The commit
-messages have the reasoning and the measurements. While the version starts with
-0, a minor bump may break the library's API; the notes say when it does.
+What changed for people who run rmatrix or build on the library. The reasoning and
+the measurements are in `ARCHITECTURE.md`, `docs/performance.md` and the comments
+next to the code they explain. While the version starts with 0, a minor bump may
+break the library's API; the notes say when it does.
 
-## Unreleased
+## 0.5.1 (2026-12-24)
 
 ### Fixed
 
@@ -12,6 +13,22 @@ messages have the reasoning and the measurements. While the version starts with
   leave the alternate screen on, the cursor hidden and typing invisible, and
   after `--screensaver` the mouse typed escape codes into the shell. `kill -9`
   still does, because no program can catch it. (#28)
+- When rmatrix cannot start, it leaves the screen alone. In Ghostty the cursor
+  used to jump to the top left, and the shell carried on over what was there.
+- Ending a tmux lock with rmatrix as the `lock-command` could leave line wrap off
+  in the terminal tmux runs in, and long lines then printed on top of
+  themselves. rmatrix no longer runs with line wrap off.
+- `-c greek` keeps its columns in terminals set to draw Greek two columns wide.
+  Each letter used to push the rest of its row to the right. A letter can still
+  cover the one next to it. The same goes for `--custom` with letters like these.
+- The command for the Ghostty glow sets a black background. On a light theme the
+  shader washed the rain out almost completely.
+
+### Changed
+
+- The Ghostty glow takes far less power: 2.2 W of GPU at full screen on an M4 Pro,
+  where it took 14.6 W. It samples 32 points around each pixel instead of 96, at a
+  different angle in each one, which keeps the halo from going speckled.
 
 ## 0.5.0 (2026-12-23)
 

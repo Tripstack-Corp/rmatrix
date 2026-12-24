@@ -26,10 +26,11 @@ updates:
       #
       # crossterm and rand are left out on purpose. crossterm writes escape
       # sequences on our behalf, so a bump can change the bytes we emit, and
-      # bytes emitted is the number the README measures. rand's StdRng is
-      # documented as not reproducible across versions, so a bump can change
-      # what `--seed` replays and shift every seeded perf figure without a line
-      # of ours changing. Each gets a PR of its own so it is the only thing in
+      # bytes emitted is the number the README measures. rand can
+      # change what `--seed` replays, and shift every seeded perf figure, without
+      # a line of ours changing. The generator itself is named and stays put, but
+      # how rand turns its output into a number in a range may still change in a
+      # minor version; tests/seed.rs fails if it does. Each gets a PR of its own so it is the only thing in
       # the diff when `cargo run --release --example perf` is re-run.
       cargo-minor-patch:
         update-types:

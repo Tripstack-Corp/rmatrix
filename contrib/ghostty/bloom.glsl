@@ -7,6 +7,9 @@
 // See docs/glow.md in the repository for how to run it in a window of its own.
 // Set in the main config it applies to every Ghostty window.
 //
+// It assumes a dark background. A light one is brighter than the threshold
+// everywhere, so the halo comes from the background and drowns the glyphs.
+//
 // It is a pure function of the frame: no time, no cursor, no previous frame. So
 // it works with `custom-shader-animation = false`, and only iChannel0 and
 // iResolution are used, which every Ghostty with custom shaders has.
@@ -31,14 +34,23 @@ const float STRENGTH = 1.40;
 
 // How far the glow reaches, in physical pixels. About one glyph's width reads
 // as light; much more reads as fog. This suits a Retina display, where a glyph
-// is some 17 pixels wide; halve it on an ordinary one. Raise SAMPLES with it.
+// is some 17 pixels wide; halve it on an ordinary one. If you raise it, raise
+// SAMPLES too.
 const float RADIUS = 16.0;
 
-// Texture reads per pixel, and so what this costs the GPU. A glyph's strokes are
-// about 3 pixels wide, and samples further apart than that step over them: 40 in
-// this radius leaves the halo visibly speckled, 96 leaves it smooth. The number
-// needed goes with the square of RADIUS, so a quarter will do at half of it.
-const int SAMPLES = 96;
+// Texture reads per pixel, and so what this costs the GPU: full screen on an M4
+// Pro, 2.2 W at 32 against 14.6 W at 96, which this used to be. A glyph's strokes
+// are about 3 pixels wide, and samples further apart than that step over them, so
+// 32 only works with ROTATE. Without it 40 is still visibly speckled. Chosen by
+// eye on moving rain, side by side with 64 unrotated: no difference to be seen.
+const int SAMPLES = 32;
+
+// Starts the spiral at a different angle in each pixel, so that what too few
+// samples miss shows as fine grain and not as speckle repeated around every
+// glyph. The angle depends only on where the pixel is, so the grain holds still.
+// It is not free, and only pays when samples are scarce: at 64 it takes 8.4 W
+// against 5.6 W without, and the halo is no closer to a perfect one.
+const bool ROTATE = true;
 
 // Turning by the golden angle each step spreads the samples evenly over a disc
 // with no rings or spokes.
@@ -53,16 +65,24 @@ vec3 emitted(vec2 uv) {
     return c * smoothstep(THRESHOLD - KNEE, THRESHOLD + KNEE, dot(c, LUMA));
 }
 
+// An angle for a pixel, from its position: interleaved gradient noise (Jimenez,
+// 2014). It leaves as much grain as the usual hash of a large sine, but does not
+// depend on how a GPU rounds one.
+float turn(vec2 pixel) {
+    return 6.28318531 * fract(52.9829189 * fract(dot(pixel, vec2(0.06711056, 0.00583715))));
+}
+
 void mainImage(out vec4 fragColor, in vec2 fragCoord) {
     vec2 uv = fragCoord / iResolution.xy;
     vec4 frame = texture(iChannel0, uv);
 
+    float start = ROTATE ? turn(fragCoord) : 0.0;
     vec3 glow = vec3(0.0);
     float total = 0.0;
     for (int i = 0; i < SAMPLES; i++) {
         // The square root makes the samples even by area, not bunched centrally.
         float reach = sqrt((float(i) + 0.5) / float(SAMPLES));
-        float angle = float(i) * GOLDEN_ANGLE;
+        float angle = start + float(i) * GOLDEN_ANGLE;
         vec2 offset = vec2(cos(angle), sin(angle)) * reach * RADIUS;
         // Gaussian, falling to 5% at the edge so the halo has no visible rim.
         float weight = exp(-3.0 * reach * reach);

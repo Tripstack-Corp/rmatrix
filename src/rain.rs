@@ -17,7 +17,7 @@
 use crate::theme::{Rgb, Theme};
 use rand::RngExt;
 use rand::SeedableRng;
-use rand::rngs::StdRng;
+use rand::rngs::ChaCha12Rng;
 
 /// The glow a trail ends on: a cell that has faded this far gets erased.
 const EPS: f32 = 0.012;
@@ -139,7 +139,10 @@ pub struct Rain {
     cells: Vec<Cell>,
     cols: Vec<Column>,
     cfg: Config,
-    rng: StdRng,
+    /// By name, not as `StdRng`. That is this same generator today, but rand
+    /// says any release may swap it for another, and then every seed would draw
+    /// something else.
+    rng: ChaCha12Rng,
     /// Ticks run so far. Wraps, after 50 days at normal speed.
     now: u32,
     /// Seconds of rain owed but not yet simulated, always under a tick.
@@ -157,8 +160,8 @@ impl Rain {
     #[must_use]
     pub fn new(w: u16, h: u16, cfg: Config) -> Rain {
         let rng = match cfg.seed {
-            Some(s) => StdRng::seed_from_u64(s),
-            None => StdRng::from_rng(&mut rand::rng()),
+            Some(s) => ChaCha12Rng::seed_from_u64(s),
+            None => ChaCha12Rng::from_rng(&mut rand::rng()),
         };
         let mut r = Rain {
             w: 0,
@@ -445,7 +448,7 @@ impl Rain {
     }
 }
 
-fn pick(rng: &mut StdRng, glyphs: &[char]) -> char {
+fn pick(rng: &mut ChaCha12Rng, glyphs: &[char]) -> char {
     if glyphs.is_empty() {
         return ' ';
     }
@@ -882,7 +885,7 @@ mod tests {
     #[test]
     fn glyph_selection_is_uniform() {
         // Guards the sampler: a biased pick makes the rain look repetitive.
-        let mut rng = StdRng::seed_from_u64(99);
+        let mut rng = ChaCha12Rng::seed_from_u64(99);
         let glyphs = crate::charset::Charset::Katakana.glyphs("");
         let mut counts: HashMap<char, usize> = HashMap::new();
         let n = 56_000;

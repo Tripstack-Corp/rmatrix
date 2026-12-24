@@ -90,7 +90,9 @@ stays on time and no change is lost.
 `term.rs` enters raw mode and the alternate screen, and `restore_sequence` is
 the one list of what has to be undone. On a normal exit the writer thread sends
 it after the last frame, so the two cannot be interleaved. Errors and the panic
-hook go through `restore`, which first stops the writer from sending more.
+hook go through `restore`, which first stops the writer from sending more. Nothing
+is sent if `setup` never got to the screen, because undoing what was not done
+moves the cursor.
 
 Ctrl-C is read as a key, because raw mode turns off the signal. When SIGHUP,
 SIGINT or SIGTERM is sent from outside, as `kill` does, a thread in `signals.rs`
@@ -146,6 +148,9 @@ optimising anything.
   |---|---|---|
   | Ghostty 1.4.0, 213×171 | 4.80, 5.05 | 4.90, 4.84 |
   | iTerm2 3.7.10, 80×25 | 6.09, 6.16 | 6.15, 6.27 |
+
+  That is about 24% of a core for Ghostty, and docs/performance.md measures the same
+  at 204×175 over 60 s. (Both count the process's user and system time.)
 
   The same cells are repainted either way, and that appears to be what costs.
   Against that, it changes the user's palette, which `kill -9` leaves changed,

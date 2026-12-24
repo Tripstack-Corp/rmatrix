@@ -103,14 +103,42 @@ two, which is closer to the film. Turning it down saves some output:
 | 1 | 19,919 | +3.9% | 51,930 | +10.7% |
 | 2 (default) | 20,796 | +8.5% | 57,276 | +22.1% |
 
-It is on because the terminal hardly notices. Few extra cells are repainted (7.7%
-of the screen against 6.9% at 204×175), and Ghostty's CPU use came out the same
-with and without it. Over a slow link, where the bytes themselves count, use 0.
+It is on because it looks better and costs Ghostty next to nothing. Few extra
+cells are repainted (7.7% of the screen against 6.9% at 204×175), and this is what
+Ghostty itself spent on 60 seconds of full-screen rain at that size:
 
-One measurement trap worth knowing if you benchmark this yourself: the slowest
-drops fall at 6 rows/sec, so a 175-row window needs ~29 *seconds* of simulated
-time before the screen is full. Warming up for two seconds measures a half-empty
-screen and flatters every number by about 2×.
+| Ghostty 1.4.0, 204×175 | `--head-falloff 0` | `--head-falloff 2` | difference (95% interval) |
+|---|---|---|---|
+| CPU time, mean | 14.75 s | 14.38 s | −0.36 s (−0.99 to +0.27) |
+| CPU time, lowest to highest | 14.10 to 15.85 s | 13.89 to 15.71 s | |
+| Instructions, mean | 103.9 billion | 105.7 billion | +1.7% (+0.6 to +2.8) |
+
+There is a little more work to do, but it does not show up as CPU time. A
+difference of 0.9 s, or 6%, would have.
+
+**This is Ghostty only. iTerm2 at this size was not tested**, and it is the
+terminal that spends the most on parsing. There, or over a slow link where the
+bytes themselves count, try 0.
+
+Eight runs each way, interleaved, with the same `--seed`, no shader, and the clock
+started 32 s in, once the screen had filled. MacBook Pro, M4 Pro, macOS 26.7.3.
+Both figures are for the Ghostty process, from the kernel's own accounting
+(`proc_pid_rusage`). The cells were stretched sideways to fit that grid to a
+landscape screen.
+
+There are two traps if you benchmark this yourself.
+
+**A tall window takes half a minute to fill.** The slowest drops fall at 6
+rows/sec, so a 175-row window needs ~29 *seconds* of simulated time before the
+screen is full. Warming up for two seconds measures a half-empty screen and
+flatters every number by about 2×.
+
+**Ghostty's CPU time depends on how it was launched.** Opened normally, it takes
+24% of a core here and does 93% of that on the efficiency cores. Started by
+running its binary from a shell, it takes 14% for the same rain, because about
+half runs on the performance cores. The instruction counts agree within 5%, so
+instructions are the unit to compare. CPU seconds only compare between runs
+launched the same way, as all of those in the table above were.
 
 ## Frame rate is a weak lever
 
