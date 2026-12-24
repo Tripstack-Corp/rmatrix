@@ -103,9 +103,29 @@ two, which is closer to the film. Turning it down saves some output:
 | 1 | 19,919 | +3.9% | 51,930 | +10.7% |
 | 2 (default) | 20,796 | +8.5% | 57,276 | +22.1% |
 
-It is on because the terminal hardly notices. Few extra cells are repainted (7.7%
-of the screen against 6.9% at 204×175), and Ghostty's CPU use came out the same
-with and without it. Over a slow link, where the bytes themselves count, use 0.
+It is on because it looks better and costs Ghostty little. Few extra cells are
+repainted (7.7% of the screen against 6.9% at 204×175), and this is what Ghostty
+itself spent on 60 seconds of full-screen rain at that size:
+
+| Ghostty 1.4.0, 204×175 | `--head-falloff 0` | `--head-falloff 2` | difference (95% interval) |
+|---|---|---|---|
+| CPU time, mean | 7.88 s | 8.51 s | +0.63 s (−0.44 to +1.70) |
+| CPU time, lowest to highest | 6.94 to 9.20 s | 7.15 to 10.39 s | |
+| Instructions, mean | 102.3 billion | 105.5 billion | +3.1% (+1.5 to +4.7) |
+
+The extra work is real, and about 3%. Whether it shows up as CPU time this test
+cannot say: runs of the same setting differ too much, and it would have taken a
+difference of about 1.5 s, or 19%, to be seen reliably.
+
+**This is Ghostty only. iTerm2 at this size was not tested**, and it is the
+terminal that spends the most on parsing. There, or over a slow link where the
+bytes themselves count, try 0.
+
+Eight runs each way, interleaved, with the same `--seed`, no shader, and the clock
+started 32 s in, once the screen had filled. MacBook Pro, M4 Pro, macOS 26.7.3.
+Both figures are for the Ghostty process, from the kernel's own accounting
+(`proc_pid_rusage`). The cells were stretched sideways to fit that grid to a
+landscape screen.
 
 One measurement trap worth knowing if you benchmark this yourself: the slowest
 drops fall at 6 rows/sec, so a 175-row window needs ~29 *seconds* of simulated
