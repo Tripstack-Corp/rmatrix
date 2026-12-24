@@ -171,6 +171,9 @@ Do not commit or push unless asked.
 Every release has an entry in `CHANGELOG.md`, written for someone deciding whether
 to upgrade. Date it when you tag.
 
+From 0.5.0 on a seed draws the same rain in every release, and `tests/seed.rs` holds
+us to it. If that test fails, the change is a breaking one.
+
 Tags drive `.github/workflows/release.yml`. Published artifacts are
 **immutable**: the workflow refuses to overwrite a release that already has
 assets, because users may have verified against the old checksums. If a release

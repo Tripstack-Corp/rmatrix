@@ -29,7 +29,7 @@ updates:
       # bytes emitted is the number the README measures. rand's StdRng is
       # documented as not reproducible across versions, so a bump can change
       # what `--seed` replays and shift every seeded perf figure without a line
-      # of ours changing. Each gets a PR of its own so it is the only thing in
+      # of ours changing; tests/seed.rs fails if it does. Each gets a PR of its own so it is the only thing in
       # the diff when `cargo run --release --example perf` is re-run.
       cargo-minor-patch:
         update-types:
