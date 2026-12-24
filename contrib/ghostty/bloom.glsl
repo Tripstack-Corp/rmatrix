@@ -7,6 +7,9 @@
 // See docs/glow.md in the repository for how to run it in a window of its own.
 // Set in the main config it applies to every Ghostty window.
 //
+// It assumes a dark background. A light one is brighter than the threshold
+// everywhere, so the halo comes from the background and drowns the glyphs.
+//
 // It is a pure function of the frame: no time, no cursor, no previous frame. So
 // it works with `custom-shader-animation = false`, and only iChannel0 and
 // iResolution are used, which every Ghostty with custom shaders has.

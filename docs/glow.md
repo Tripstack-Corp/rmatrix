@@ -13,9 +13,14 @@ own. On macOS:
 open -na Ghostty.app --args \
   --custom-shader="$PWD/contrib/ghostty/bloom.glsl" \
   --custom-shader-animation=false \
+  --background=000000 \
   --window-save-state=never \
   -e "$(command -v rmatrix)"
 ```
+
+**It needs a dark background**, which is what `--background` is for. The shader
+lights up whatever is bright, and on a light theme that is the whole window: the
+rain all but disappears into it.
 
 On Linux, `ghostty` takes the same options directly (not tried there; the macOS
 form is tested with Ghostty 1.4.0). Both paths have to be absolute. The window

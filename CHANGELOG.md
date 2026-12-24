@@ -14,6 +14,8 @@ messages have the reasoning and the measurements. While the version starts with
   still does, because no program can catch it. (#28)
 - When rmatrix cannot start, it leaves the screen alone. In Ghostty the cursor
   used to jump to the top left, and the shell carried on over what was there.
+- The command for the Ghostty glow sets a black background. On a light theme the
+  shader washed the rain out almost completely.
 
 ## 0.5.0 (2026-12-23)
 
