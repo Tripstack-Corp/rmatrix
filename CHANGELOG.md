@@ -5,7 +5,7 @@ the measurements are in `ARCHITECTURE.md`, `docs/performance.md` and the comment
 next to the code they explain. While the version starts with 0, a minor bump may
 break the library's API; the notes say when it does.
 
-## Unreleased
+## 0.5.1 (2026-12-24)
 
 ### Fixed
 
