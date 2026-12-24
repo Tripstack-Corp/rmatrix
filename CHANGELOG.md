@@ -1,8 +1,9 @@
 # Changelog
 
-What changed for people who run rmatrix or build on the library. The commit
-messages have the reasoning and the measurements. While the version starts with
-0, a minor bump may break the library's API; the notes say when it does.
+What changed for people who run rmatrix or build on the library. The reasoning and
+the measurements are in `ARCHITECTURE.md`, `docs/performance.md` and the comments
+next to the code they explain. While the version starts with 0, a minor bump may
+break the library's API; the notes say when it does.
 
 ## Unreleased
 
