@@ -41,6 +41,16 @@ jobs:
 
       - run: scripts/check-shaders.sh
 
+  # release.yml publishes a section of CHANGELOG.md as the release page. If the
+  # headings stop being ones it can read, this is where to find out.
+  notes:
+    name: release notes come out of the changelog
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - run: scripts/release-notes.sh --check
+
   # The oldest compiler Cargo.toml says will do. The version is read from there
   # so that the claim and the thing being tested cannot drift apart. No clippy:
   # lints change between releases and the gate above already runs them.
