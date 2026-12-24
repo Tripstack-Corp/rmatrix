@@ -105,6 +105,24 @@ impl Meter {
         )
     }
 
+    /// The line, cut to a window `w` columns wide.
+    ///
+    /// Some terminals draw the `·` two columns wide, so it counts as two. Counted
+    /// as one, the bar ran over the edge there and its end wrapped onto the rain.
+    /// The price is up to seven characters off the end in a window too narrow for
+    /// the whole line anyway.
+    fn bar(&self, r: Readout, w: u16) -> String {
+        let mut room = usize::from(w);
+        self.line(r)
+            .chars()
+            .take_while(|c| {
+                let left = room.checked_sub(if c.is_ascii() { 1 } else { 2 });
+                room = left.unwrap_or(0);
+                left.is_some()
+            })
+            .collect()
+    }
+
     /// Same figures, for the window title.
     ///
     /// The title is rendered by the OS in the UI font, not by the terminal grid,
@@ -139,8 +157,6 @@ pub(crate) fn set_title<W: Write>(out: &mut W, title: &str) -> Result<()> {
 /// The caller must follow this with `Renderer::forget_cursor_and_color`: this
 /// moves the cursor and sets colours behind the renderer's back.
 pub(crate) fn draw_overlay<W: Write>(out: &mut W, w: u16, meter: &Meter, r: Readout) -> Result<()> {
-    let text = meter.line(r);
-    let trimmed: String = text.chars().take(w as usize).collect();
     out.queue(cursor::MoveTo(0, 0))?;
     out.queue(SetAttribute(Attribute::Reset))?;
     out.queue(SetBackgroundColor(Color::Rgb { r: 0, g: 40, b: 12 }))?;
@@ -149,7 +165,7 @@ pub(crate) fn draw_overlay<W: Write>(out: &mut W, w: u16, meter: &Meter, r: Read
         g: 255,
         b: 200,
     }))?;
-    out.queue(Print(trimmed))?;
+    out.queue(Print(meter.bar(r, w)))?;
     out.queue(SetAttribute(Attribute::Reset))?;
     Ok(())
 }
@@ -180,6 +196,19 @@ mod tests {
         );
         assert_eq!(m.fps, 0.0, "should not publish an average from one sample");
         assert!(m.line(at(24, true)).contains("fps"));
+    }
+
+    #[test]
+    fn the_bar_fits_the_window_even_if_its_dots_are_two_columns_wide() {
+        // Line wrap is on, so a bar that is too long ends up on the second row,
+        // on top of the rain.
+        let m = Meter::default();
+        for w in 0..200u16 {
+            let bar = m.bar(at(24, true), w);
+            let widest: usize = bar.chars().map(|c| if c.is_ascii() { 1 } else { 2 }).sum();
+            assert!(widest <= usize::from(w), "{widest} columns in {w}: {bar:?}");
+        }
+        assert_eq!(m.bar(at(24, true), 200), m.line(at(24, true)));
     }
 
     #[test]
