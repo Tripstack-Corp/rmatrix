@@ -46,6 +46,14 @@ rand = "0.10.2"
 rustix = "1.1.4"
 thiserror = "2.0.19"
 
+# To put the terminal back when something kills us (src/bin/rmatrix/signals.rs).
+# std has no way to catch a signal, and doing it by hand takes `unsafe`. crossterm
+# already depends on this exact crate, for SIGWINCH, so it brings nothing new into
+# the build; stay on the same major version as crossterm or it will. Unix only,
+# as crossterm has it, so the library's Windows builds do not gain it.
+[target.'cfg(unix)'.dependencies]
+signal-hook = "0.3.18"
+
 # "No unwrap or expect outside tests" was a rule enforced by review alone. This
 # makes it a build failure instead. Denied here rather than in a lint attribute
 # so it covers every target — library, binary, examples and tests — from one

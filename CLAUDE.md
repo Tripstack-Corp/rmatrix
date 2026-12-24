@@ -23,6 +23,7 @@ src/bin/rmatrix/  the binary — a thin wrapper, and kept thin
   cli.rs        flags, Settings, validate()
   meter.rs      the stats readout behind `f`
   screensaver.rs  what input ends --screensaver, the startup grace, the exit drain
+  signals.rs    restoring the terminal when something kills us
   palette.rs    asking the terminal for its colours (--color terminal)
   term.rs       raw mode, alternate screen, teardown, the frame Sink
   bench.rs      timing instrumentation behind --bench
@@ -103,7 +104,7 @@ alternative is tempting, say why it lost.
   terminal is left in after exit, mouse reporting, the terminal's own palette:
   those tests run the built binary under tui-test's Ghostty backend. They are
   `#[ignore]`d, so `cargo test` needs nothing extra installed. Run them after
-  touching `term.rs`, `screensaver.rs` or `palette.rs`:
+  touching `term.rs`, `signals.rs`, `screensaver.rs` or `palette.rs`:
 
   ```
   brew tap microsoft/tui-test && brew install tui-test

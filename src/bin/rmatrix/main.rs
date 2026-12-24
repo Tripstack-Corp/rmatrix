@@ -2,13 +2,14 @@
 //!
 //! The binary is deliberately thin: all of the behaviour lives in the library
 //! so tests can drive it without a tty. What is left here is the event loop,
-//! split across seven modules so that no one file has to be read end to end:
+//! split across eight modules so that no one file has to be read end to end:
 //!
 //! - [`cli`] — the flags, and `validate`, the only place input is rejected.
 //! - [`keys`] — telling a held key apart from a pressed one.
 //! - [`screensaver`] — what input ends `--screensaver` mode.
 //! - [`palette`] — asking the terminal for its colours, for `--color terminal`.
 //! - [`term`] — raw mode, the alternate screen, teardown, and where frames go.
+//! - [`signals`] — putting the terminal back when something kills us.
 //! - [`meter`] — the stats readout behind the `f` key.
 //! - [`bench`] — timing instrumentation behind the hidden `--bench` flag.
 //!
@@ -20,6 +21,7 @@ mod keys;
 mod meter;
 mod palette;
 mod screensaver;
+mod signals;
 mod term;
 
 use anyhow::{Context, Result, bail};
@@ -63,6 +65,9 @@ fn run(args: &Args, s: Settings) -> Result<()> {
         restore();
         default_hook(info);
     }));
+
+    // Likewise for `kill`, which runs no hook at all.
+    signals::watch()?;
 
     setup(args.bold, args.screensaver)?;
 

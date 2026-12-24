@@ -151,6 +151,23 @@ pub(crate) fn restore() {
     let _ = out.flush();
 }
 
+/// [`restore`], for when the process is about to be killed under a loop that is
+/// still running. Nothing in this process can write to stdout afterwards.
+pub(crate) fn restore_for_good() {
+    // First, because it is the half that never waits: if the terminal has
+    // stopped reading, the write below may not finish before we die, and a shell
+    // without echo is harder to recover from than a stale screen.
+    let _ = terminal::disable_raw_mode();
+    writer::abort_all();
+    let mut out = stdout().lock();
+    let _ = out.write_all(&restore_sequence());
+    let _ = out.flush();
+    // Keep the lock. The writer thread may have checked the abort latch just
+    // before it was set and be waiting here with a frame, which would otherwise
+    // land on the user's main screen.
+    std::mem::forget(out);
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

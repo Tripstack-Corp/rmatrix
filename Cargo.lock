@@ -370,6 +370,7 @@ dependencies = [
  "crossterm",
  "rand",
  "rustix",
+ "signal-hook",
  "thiserror",
 ]
 

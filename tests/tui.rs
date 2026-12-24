@@ -45,6 +45,8 @@ const PAST_GRACE: Duration = Duration::from_millis(500);
 struct Session {
     name: String,
     config: Option<PathBuf>,
+    /// The program tui-test started, as opposed to anything it went on to run.
+    pid: String,
 }
 
 impl Session {
@@ -62,9 +64,10 @@ impl Session {
     }
 
     fn start(test: &str, config: Option<PathBuf>, program: &str, args: &[&str]) -> Session {
-        let s = Session {
+        let mut s = Session {
             name: format!("rmatrix-{test}-{}", std::process::id()),
             config,
+            pid: String::new(),
         };
         let mut run = vec![
             "run",
@@ -81,8 +84,37 @@ impl Session {
         }
         run.push(program);
         run.extend(args);
-        s.ok(&run);
+        let started = s.ok(&run);
+        let key = "\"shell_pid\": ";
+        let at = started.find(key).expect("run reports shell_pid") + key.len();
+        s.pid = started[at..]
+            .chars()
+            .take_while(char::is_ascii_digit)
+            .collect();
         s
+    }
+
+    /// Start `rmatrix` as a child of a shell that stays behind, which is what
+    /// inherits the terminal in real life. Once rmatrix is gone the shell prints
+    /// the exit status, and whether the tty's own settings are what they were.
+    fn rmatrix_under_a_shell(test: &str, args: &[&str]) -> Session {
+        let script = r#"before=$(stty -g); "$0" "$@"; status=$?
+            [ "$(stty -g)" = "$before" ] && tty=same || tty=changed
+            echo "status=$status tty=$tty"; sleep 30"#;
+        let mut sh = vec!["-c", script, env!("CARGO_BIN_EXE_rmatrix")];
+        sh.extend(args);
+        Session::start(test, None, "/bin/sh", &sh)
+    }
+
+    /// Signal the rmatrix that [`Session::rmatrix_under_a_shell`] started.
+    /// `tui-test signal` will not do: it shuts the session down as well, so the
+    /// signal races a hangup.
+    fn kill_rmatrix(&self, signal: &str) {
+        let killed = Command::new("pkill")
+            .args([&format!("-{signal}"), "-P", &self.pid, "rmatrix"])
+            .status()
+            .expect("running pkill");
+        assert!(killed.success(), "no rmatrix to send {signal} to");
     }
 
     fn cli(&self, args: &[&str]) -> Output {
@@ -184,6 +216,36 @@ fn quitting_hands_the_terminal_back() {
     s.ok(&["key", "press", "q"]);
     assert!(s.exits_within(3000), "q did not quit");
     s.assert_handed_back();
+}
+
+#[test]
+#[ignore = "needs tui-test: brew tap microsoft/tui-test && brew install tui-test"]
+fn being_killed_hands_the_terminal_back_and_still_counts_as_being_killed() {
+    // Issue #28. `kill` used to end us with nothing undone: alternate screen
+    // on, cursor hidden, no wrapping, no echo. The screensaver is the case to
+    // test because it also takes the mouse, and leaving that on types escape
+    // codes into the shell at every twitch.
+    //
+    // The status is 128 + the signal, which is how a script tells "killed" from
+    // "quit". Tidying up and then exiting 0 would lose that.
+    for (signal, status) in [("HUP", 129), ("INT", 130), ("TERM", 143)] {
+        let s = Session::rmatrix_under_a_shell(&format!("kill-{signal}"), &["-s"]);
+        s.wait_until_drawing();
+        assert_eq!(s.mouse_mode(), "motion");
+        s.kill_rmatrix(signal);
+        let report = format!("status={status} tty=same");
+        assert!(
+            s.holds(&["expect", "text", &report, "--timeout", "3000"]),
+            "after SIG{signal} the shell did not report {report}"
+        );
+        assert!(s.holds(&["expect", "mode", "alternate_screen", "--off"]));
+        assert!(s.holds(&["expect", "cursor", "--visible"]));
+        assert_eq!(s.mouse_mode(), "none", "mouse left on after SIG{signal}");
+        assert!(
+            s.ok(&["--json", "state"]).contains("\"wraparound\":true"),
+            "line wrap left off after SIG{signal}"
+        );
+    }
 }
 
 #[test]
