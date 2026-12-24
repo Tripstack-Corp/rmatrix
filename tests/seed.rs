@@ -3,8 +3,9 @@
 //! The unit tests in `rain.rs` show that a seed replays within one build. The
 //! changelog promises more: from 0.5.0 on, the same seed gives the same rain in
 //! the next version too. Two things can break that without a line of the
-//! simulation looking wrong. rand documents `StdRng` as free to change algorithm,
-//! and any edit that adds, drops or reorders a draw shifts every draw after it.
+//! simulation looking wrong. The generator is `ChaCha12Rng` by name, but rand may
+//! still change how it turns that generator's output into a number in a range, and
+//! any edit that adds, drops or reorders a draw shifts every draw after it.
 
 use rmatrix::{Config, Rain};
 
