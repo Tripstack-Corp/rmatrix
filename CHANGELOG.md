@@ -15,6 +15,9 @@ break the library's API; the notes say when it does.
   still does, because no program can catch it. (#28)
 - When rmatrix cannot start, it leaves the screen alone. In Ghostty the cursor
   used to jump to the top left, and the shell carried on over what was there.
+- Ending a tmux lock with rmatrix as the `lock-command` could leave line wrap off
+  in the terminal tmux runs in, and long lines then printed on top of
+  themselves. rmatrix no longer turns line wrap off at all.
 - The command for the Ghostty glow sets a black background. On a light theme the
   shader washed the rain out almost completely.
 

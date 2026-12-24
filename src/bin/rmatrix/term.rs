@@ -7,10 +7,7 @@
 use anyhow::{Context, Result};
 use crossterm::event::{DisableMouseCapture, EnableMouseCapture};
 use crossterm::style::{Attribute, SetAttribute};
-use crossterm::terminal::{
-    self, Clear, ClearType, DisableLineWrap, EnableLineWrap, EnterAlternateScreen,
-    LeaveAlternateScreen,
-};
+use crossterm::terminal::{self, Clear, ClearType, EnterAlternateScreen, LeaveAlternateScreen};
 use crossterm::{ExecutableCommand, QueueableCommand, cursor};
 use rmatrix::writer::{self, FrameWriter};
 use std::io::{Stdout, Write, stdout};
@@ -99,6 +96,16 @@ impl Sink {
     }
 }
 
+/// Take the screen over.
+///
+/// Whatever is changed here may never be changed back. When a tmux lock ends,
+/// tmux calls `tcflush` on the terminal, and a restore sequence it has not read
+/// yet is thrown away. On macOS that takes a terminal 50 ms behind. Waiting with
+/// `tcdrain` cures it there, but on Linux, where the restore is lost behind more
+/// than about 4 KB of unread output, a pty reports itself drained at once.
+///
+/// tmux sets all of this again itself, except line wrap, so we leave that alone:
+/// the renderer does without. See `Renderer::draw`.
 pub(crate) fn setup(bold: bool, screensaver: bool) -> Result<()> {
     // Locked throughout, so a signal finds the terminal either untouched or
     // completely set up. See `restore_for_good`.
@@ -106,7 +113,6 @@ pub(crate) fn setup(bold: bool, screensaver: bool) -> Result<()> {
     terminal::enable_raw_mode().context("entering raw mode")?;
     TAKEN.store(true, Ordering::Relaxed);
     out.execute(EnterAlternateScreen)?;
-    out.execute(DisableLineWrap)?;
     out.execute(cursor::Hide)?;
     out.execute(Clear(ClearType::All))?;
     // Save the window title so the stats meter can borrow it and hand it back.
@@ -145,7 +151,6 @@ pub(crate) fn restore_sequence() -> Vec<u8> {
     // leaving it on after exit makes every mouse twitch type escape codes into
     // the shell. The panic hook has no idea which mode we were in.
     let _ = b.queue(DisableMouseCapture);
-    let _ = b.queue(EnableLineWrap);
     let _ = b.queue(LeaveAlternateScreen);
     b
 }

@@ -216,8 +216,10 @@ impl Renderer {
                     }
                 }
 
-                // Line wrap is disabled, so the cursor stalls in the last column
-                // rather than moving on — don't track it there.
+                // After the last column the cursor waits to wrap, and terminals
+                // differ on what a relative move does from there. Forgetting
+                // where it is makes the next move absolute, which cancels the
+                // wrap everywhere, so line wrap never has to be turned off.
                 self.at = if x + 1 < self.w {
                     Some((x + 1, y))
                 } else {

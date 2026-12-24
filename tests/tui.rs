@@ -222,7 +222,7 @@ fn quitting_hands_the_terminal_back() {
 #[ignore = "needs tui-test: brew tap microsoft/tui-test && brew install tui-test"]
 fn being_killed_hands_the_terminal_back_and_still_counts_as_being_killed() {
     // Issue #28. `kill` used to end us with nothing undone: alternate screen
-    // on, cursor hidden, no wrapping, no echo. The screensaver is the case to
+    // on, cursor hidden, no echo. The screensaver is the case to
     // test because it also takes the mouse, and leaving that on types escape
     // codes into the shell at every twitch.
     //
@@ -246,6 +246,21 @@ fn being_killed_hands_the_terminal_back_and_still_counts_as_being_killed() {
             "line wrap left off after SIG{signal}"
         );
     }
+}
+
+#[test]
+#[ignore = "needs tui-test: brew tap microsoft/tui-test && brew install tui-test"]
+fn line_wrap_stays_on_because_nothing_may_get_to_turn_it_back_on() {
+    // As tmux's lock-command, a restore sequence the terminal is slow to read is
+    // thrown away when the lock ends. tmux puts everything else right itself, but
+    // not line wrap: the shell people came back to printed long lines on top of
+    // themselves. `kill -9` leaves no chance to restore anything at all.
+    let s = Session::rmatrix("wrap", &[]);
+    s.wait_until_drawing();
+    assert!(
+        s.ok(&["--json", "state"]).contains("\"wraparound\":true"),
+        "line wrap is off while running"
+    );
 }
 
 #[test]

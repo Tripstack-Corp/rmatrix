@@ -8,8 +8,11 @@ use rmatrix::{Rain, Rgb, Theme};
 /// The subset of a terminal the renderer actually drives: absolute and relative
 /// cursor moves, a foreground pen, printable glyphs, backspace and line feed.
 ///
-/// Line wrap is off and raw mode clears `OPOST`, so a glyph in the last column
-/// leaves the cursor put and `\n` is a bare feed with no carriage return.
+/// Raw mode clears `OPOST`, so `\n` is a bare feed with no carriage return.
+///
+/// Line wrap is on, because we leave it as we found it (term.rs says why). A glyph
+/// in the last column leaves the cursor waiting there, and the next one would wrap
+/// and, on the bottom row, scroll. So only an absolute move may follow.
 pub struct Term {
     w: usize,
     h: usize,
@@ -17,6 +20,7 @@ pub struct Term {
     x: usize,
     y: usize,
     pen: Option<Rgb>,
+    about_to_wrap: bool,
 }
 
 impl Term {
@@ -28,6 +32,7 @@ impl Term {
             x: 0,
             y: 0,
             pen: None,
+            about_to_wrap: false,
         }
     }
 
@@ -48,6 +53,12 @@ impl Term {
                     };
                     self.csi(&params, final_byte);
                 }
+                _ if self.about_to_wrap => {
+                    panic!(
+                        "{c:?} followed a glyph in the last column of row {}",
+                        self.y
+                    )
+                }
                 '\x08' => self.x = self.x.saturating_sub(1),
                 '\n' => {
                     self.y += 1;
@@ -57,7 +68,7 @@ impl Term {
                 ch => {
                     let idx = self.y * self.w + self.x;
                     self.cells[idx] = (ch, self.pen);
-                    // Wrap is disabled: the cursor stalls in the last column.
+                    self.about_to_wrap = self.x + 1 == self.w;
                     self.x = (self.x + 1).min(self.w - 1);
                 }
             }
@@ -73,12 +84,16 @@ impl Term {
             'H' => {
                 self.y = n.first().copied().unwrap_or(1).saturating_sub(1);
                 self.x = n.get(1).copied().unwrap_or(1).saturating_sub(1);
+                self.about_to_wrap = false;
                 assert!(
                     self.x < self.w && self.y < self.h,
                     "cursor moved off screen"
                 );
             }
-            'C' => self.x = (self.x + n.first().copied().unwrap_or(1)).min(self.w - 1),
+            'C' => {
+                assert!(!self.about_to_wrap, "a relative move from the last column");
+                self.x = (self.x + n.first().copied().unwrap_or(1)).min(self.w - 1);
+            }
             'm' => {
                 // Only truecolor is exercised here, and only ever as a
                 // foreground set; anything else would be a renderer change this
