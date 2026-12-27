@@ -39,6 +39,15 @@ updates:
         exclude-patterns:
           - crossterm
           - rand
+    ignore:
+      # crossterm 0.29 uses signal-hook 0.3, and ours has to be the same one or we
+      # build two copies of it. crossterm's main branch is on 0.4 already, so the
+      # release that brings it is the time to move ours and drop this. Only
+      # version updates are held back: a security update still gets its PR.
+      - dependency-name: signal-hook
+        update-types:
+          - version-update:semver-minor
+          - version-update:semver-major
   - package-ecosystem: github-actions
     directory: "/"
     schedule:
