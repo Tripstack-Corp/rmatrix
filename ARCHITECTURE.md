@@ -13,21 +13,21 @@ Two facts shape most of it:
 
 ## One frame
 
-```
- main loop                                               writer thread
- ─────────                                               ─────────────
- input until the tick is due
-        │
- Rain::step_while(dt)       cells: glyph, glow, head
-        │
- writer idle? ── no ──▶ skip the draw, go round again
-        │ yes
- Renderer::draw             diff against the last frame drawn
-   Theme: glow ▶ colour     only cells that changed
-        │
- one Vec<u8> ──────────────────────────────────────────▶ write to stdout
-        ▲                                                      │
-        └────────────── the same buffer, emptied ──────────────┘
+```mermaid
+%%{init: {"flowchart": {"wrappingWidth": 320}}}%%
+flowchart TB
+    input["input until the tick is due"]
+    step["<b>Rain::step_while(dt)</b><br>cells: glyph, glow, head"]
+    idle{{"writer idle?"}}
+    draw["<b>Renderer::draw</b><br>diff against the last frame drawn<br>Theme: glow to colour<br>only cells that changed"]
+    write[["<b>writer thread</b><br>write to stdout"]]
+
+    input --> step --> idle
+    idle -- "no: skip the draw" --> input
+    idle -- yes --> draw
+    draw --> input
+    draw == "one frame buffer" ==> write
+    write -. "the same buffer, emptied" .-> idle
 ```
 
 Everything except the loop is in the library and needs no terminal. The
